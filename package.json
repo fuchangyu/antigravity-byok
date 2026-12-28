@@ -1,0 +1,27 @@
+{
+  "name": "antigravity-byok",
+  "version": "0.2.0",
+  "private": true,
+  "author": "antigravity-byok contributors",
+  "license": "MIT",
+  "description": "Antigravity 三端本地 BYOK 桌面网关（Rust + Tauri v2）",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build && node scripts/release/collect-dist.mjs",
+    "dist:mac": "tauri build --bundles app,dmg && node scripts/release/collect-dist.mjs",
+    "dist:mac:arm64": "tauri build --target aarch64-apple-darwin --bundles app,dmg && node scripts/release/collect-dist.mjs --target aarch64-apple-darwin",
+    "dist:mac:x64": "tauri build --target x86_64-apple-darwin --bundles app,dmg && node scripts/release/collect-dist.mjs --target x86_64-apple-darwin",
+    "dist:mac:universal": "tauri build --target universal-apple-darwin --bundles app,dmg && node scripts/release/collect-dist.mjs --target universal-apple-darwin",
+    "dist:win": "tauri build --no-bundle && node scripts/release/package-win-portable.mjs",
+    "dist:win:arm64": "tauri build --no-bundle --target aarch64-pc-windows-msvc && node scripts/release/package-win-portable.mjs --target aarch64-pc-windows-msvc",
+    "dist:win:cross": "tauri build --no-bundle --target x86_64-pc-windows-gnu && node scripts/release/package-win-portable.mjs --target x86_64-pc-windows-gnu",
+    "dist:linux": "tauri build --bundles appimage,deb,rpm && node scripts/release/package-linux-portable.mjs && node scripts/release/collect-dist.mjs",
+    "dist:all": "node scripts/release/dist-all.mjs",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "gateway": "cargo run --manifest-path src-tauri/Cargo.toml --features gateway-bin --bin gateway"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

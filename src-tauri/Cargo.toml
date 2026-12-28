@@ -1,0 +1,56 @@
+[package]
+name = "antigravity-byok"
+version = "0.2.0"
+edition = "2021"
+publish = false
+license = "MIT"
+default-run = "antigravity-byok"
+
+[lib]
+name = "antigravity_byok_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+cc = "1"
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+axum = { version = "0.8", features = ["macros"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+futures-util = "0.3"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+rand = "0.9"
+rcgen = { version = "0.14", features = ["pem"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "rustls-tls-native-roots"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-stream = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[features]
+# `gateway` 独立调试二进制不在默认构建中，避免 Tauri 打包（尤其 Universal 构建）把它当作应用主程序处理。
+gateway-bin = []
+
+[[bin]]
+name = "gateway"
+path = "src/bin/gateway.rs"
+required-features = ["gateway-bin"]
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# 托盘图标只在 Windows 版本启用；按目标平台声明可避免 Linux/macOS 构建引入
+# libappindicator 等托盘相关系统依赖。
+tauri = { version = "2", features = ["tray-icon"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security_Credentials",
+  "Win32_System_Registry",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_UI_WindowsAndMessaging",
+] }

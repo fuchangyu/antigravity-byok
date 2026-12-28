@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>antigravity-byok</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%237c8cff'/%3E%3Cpath d='M4 14.5V7l3.5 3.5L10 5.5l2.5 5L16 7v7.5' fill='none' stroke='%230c0e14' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边栏">
+      <div class="sidebar-drag" data-tauri-drag-region></div>
+
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5V7l4 4 3-5 3.5 5L17 8v7.5"/><path d="M3 15.5h14"/></svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">antigravity-byok</span>
+        </span>
+      </div>
+
+      <nav id="nav" class="nav" aria-label="主导航">
+        <button type="button" data-view="overview" class="nav-item active" aria-current="page" title="数据概览">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.6"/><rect x="3" y="11" width="6" height="6" rx="1.6"/><rect x="11" y="11" width="6" height="6" rx="1.6"/></svg></span>
+          <span class="nav-label">数据概览</span>
+        </button>
+        <button type="button" data-view="calls" class="nav-item" title="调用详细">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 15.5V11M8.5 15.5V6.5M13 15.5V9M17 15.5V4"/></svg></span>
+          <span class="nav-label">调用详细</span>
+        </button>
+
+        <button type="button" data-view="host:ide" class="nav-item sub" title="Antigravity IDE">
+          <span class="nav-glyph" aria-hidden="true">I</span>
+          <span class="nav-label">Antigravity IDE</span>
+          <span class="pill" data-pill="ide">未接入</span>
+        </button>
+        <button type="button" data-view="host:app" class="nav-item sub" title="Antigravity App">
+          <span class="nav-glyph" aria-hidden="true">A</span>
+          <span class="nav-label">Antigravity App</span>
+          <span class="pill" data-pill="app">未接入</span>
+        </button>
+        <button type="button" data-view="host:cli" class="nav-item sub" title="Antigravity CLI">
+          <span class="nav-glyph" aria-hidden="true">C</span>
+          <span class="nav-label">Antigravity CLI</span>
+          <span class="pill" data-pill="cli">未接入</span>
+        </button>
+        <button type="button" data-view="models" class="nav-item sub" title="模型配置">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="4.6" rx="1.6"/><rect x="3" y="11.4" width="14" height="4.6" rx="1.6"/></svg></span>
+          <span class="nav-label">模型配置</span>
+          <span class="nav-count" id="model-count">0</span>
+        </button>
+
+        <div class="nav-group">设置</div>
+        <button type="button" data-view="system" class="nav-item" title="系统设置">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 3v2.4M10 14.6V17M3 10h2.4M14.6 10H17M5.1 5.1l1.7 1.7M13.2 13.2l1.7 1.7M14.9 5.1l-1.7 1.7M6.8 13.2l-1.7 1.7"/></svg></span>
+          <span class="nav-label">系统设置</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="gateway-chip">
+          <span class="status-dot ok" aria-hidden="true"></span>
+          <span class="gateway-text">
+            <span class="gateway-title">网关运行中</span>
+            <code id="gateway-url">—</code>
+          </span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="toolbar" data-tauri-drag-region>
+        <div class="toolbar-title" data-tauri-drag-region>
+          <h1 id="view-title">数据概览</h1>
+          <span class="toolbar-sub" id="view-sub"></span>
+        </div>
+        <div class="toolbar-actions">
+          <div id="range-bar" class="segmented" role="group" aria-label="时间范围">
+            <button type="button" data-range="10m">10 分钟</button>
+            <button type="button" data-range="1h">1 小时</button>
+            <button type="button" data-range="1d" class="active" aria-pressed="true">1 天</button>
+            <button type="button" data-range="1w">1 周</button>
+            <button type="button" data-range="1M">1 月</button>
+          </div>
+          <button type="button" id="btn-refresh" class="icon-btn" title="刷新 (⌘R)" aria-label="刷新数据">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V6h-2.5"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- 数据概览 -->
+        <section id="view-overview" class="view active" aria-label="数据概览">
+          <div class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">调用量</h2>
+                <p class="panel-sub" id="chart-sub">近 1 天</p>
+              </div>
+              <div class="legend"><span class="legend-mark" aria-hidden="true"></span>调用次数</div>
+            </div>
+            <div id="bars" class="bars" role="img" aria-label="调用量柱状图"></div>
+            <div id="bar-labels" class="bar-labels" aria-hidden="true"></div>
+          </div>
+
+          <div class="metrics">
+            <article class="metric-card">
+              <h3 class="metric-label">缓存命中率</h3>
+              <svg class="gauge" viewBox="0 0 120 68" aria-hidden="true">
+                <path d="M12 60 A48 48 0 0 1 108 60" fill="none" stroke="var(--fill-3)" stroke-width="8" stroke-linecap="round"/>
+                <path id="gauge-fill" d="M12 60 A48 48 0 0 1 108 60" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+              </svg>
+              <div class="metric-value" id="m-cache">0.00%</div>
+              <div class="metric-sub" id="m-cache-sub">尚无缓存数据</div>
+            </article>
+            <article class="metric-card">
+              <h3 class="metric-label">LLM 调用</h3>
+              <div class="metric-value" id="m-calls">0</div>
+              <div class="metric-sub" id="m-calls-sub">成功 0 · 异常 0</div>
+            </article>
+            <article class="metric-card">
+              <h3 class="metric-label">Token 消耗</h3>
+              <div class="metric-value" id="m-tokens">0</div>
+              <div class="metric-sub" id="m-tokens-sub">提示词 0 · 补全 0</div>
+            </article>
+            <article class="metric-card">
+              <h3 class="metric-label">价值估算</h3>
+              <div class="metric-value" id="m-cost">$0.00</div>
+              <div class="metric-sub" id="m-cost-sub">缓存读写 $0.00</div>
+            </article>
+          </div>
+
+          <div class="panel heat-panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">活跃度</h2>
+              </div>
+              <div class="heat-legend" aria-hidden="true">少<span class="cell"></span><span class="cell l1"></span><span class="cell l2"></span><span class="cell l3"></span>多</div>
+            </div>
+            <div class="heat-scroll">
+              <div id="heatmap" class="heatmap" role="img" aria-label="每日调用活跃度热力图"></div>
+              <div id="heat-labels" class="heat-labels" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 调用详细 -->
+        <section id="view-calls" class="view" aria-label="调用详细">
+          <div class="panel table-panel">
+            <div class="panel-head table-head">
+              <div>
+                <h2 class="panel-title">调用记录</h2>
+                <p class="panel-sub" id="calls-sub">近 1 天</p>
+              </div>
+              <div id="calls-filter" class="segmented small" role="group" aria-label="状态筛选">
+                <button type="button" data-filter="all" class="active" aria-pressed="true">全部</button>
+                <button type="button" data-filter="ok" aria-pressed="false">成功</button>
+                <button type="button" data-filter="err" aria-pressed="false">异常</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th aria-sort="descending"><button type="button" class="th-btn" data-sort="createdAt">时间<span class="sort-mark" aria-hidden="true"></span></button></th>
+                    <th>模型</th>
+                    <th>状态</th>
+                    <th>模式</th>
+                    <th><button type="button" class="th-btn" data-sort="ttftMs">首字<span class="sort-mark" aria-hidden="true"></span></button></th>
+                    <th><button type="button" class="th-btn" data-sort="durationMs">耗时<span class="sort-mark" aria-hidden="true"></span></button></th>
+                    <th>错误</th>
+                  </tr>
+                </thead>
+                <tbody id="calls-body"></tbody>
+              </table>
+              <div id="calls-empty" class="empty-state hidden">
+                <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18V13M9 18V6M14 18V10M19 18V4"/></svg></div>
+                <p class="empty-title">该时间范围内没有调用</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 主机接入 -->
+        <section id="view-host" class="view" aria-label="端接入">
+          <div class="panel host-panel">
+            <div class="host-head">
+              <div class="host-identity">
+                <span class="host-mark" id="host-mark" aria-hidden="true">I</span>
+                <div class="host-heading">
+                  <div class="host-title-row">
+                    <h2 id="host-name" class="host-title"></h2>
+                    <span class="pill" id="host-pill"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="host-actions">
+                <button type="button" id="host-apply" class="btn primary">一键接入</button>
+                <button type="button" id="host-launch" class="btn">启动</button>
+                <button type="button" id="host-terminate" class="btn danger-subtle hidden">终止应用</button>
+                <button type="button" id="host-restart" class="btn hidden">重启应用</button>
+                <button type="button" id="host-restore" class="btn danger-subtle">还原</button>
+              </div>
+            </div>
+
+            <div class="host-url-box">
+              <span class="field-caption">Cloud Code 地址</span>
+              <code id="host-url" class="mono">—</code>
+            </div>
+
+            <div class="grouped-list" id="host-meta"></div>
+          </div>
+        </section>
+
+        <!-- 模型配置 -->
+        <section id="view-models" class="view" aria-label="模型配置">
+          <div class="list-toolbar">
+            <div>
+              <h2 class="section-title">我的模型</h2>
+              <p class="panel-sub" id="models-sub">0 个模型</p>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="btn-test-all" class="btn">全部测试</button>
+              <button type="button" id="btn-cancel-tests" class="btn hidden">取消测试</button>
+              <button type="button" id="btn-add-model" class="btn primary">添加模型</button>
+            </div>
+          </div>
+          <div class="models-controls">
+            <div class="segmented small" id="model-grouping" role="group" aria-label="分组方式">
+              <button type="button" data-group="flat" class="active" aria-pressed="true">不分组</button>
+              <button type="button" data-group="group" aria-pressed="false">自定义分组</button>
+              <button type="button" data-group="provider" aria-pressed="false">提供商</button>
+              <button type="button" data-group="format" aria-pressed="false">协议</button>
+            </div>
+          </div>
+          <div id="model-list" class="grouped-list flush model-list"></div>
+          <div id="models-empty" class="panel empty-state hidden">
+            <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="5" rx="1.6"/><rect x="4" y="14" width="16" height="5" rx="1.6"/></svg></div>
+            <p class="empty-title">还没有模型配置</p>
+            <button type="button" class="btn primary" id="btn-empty-add">添加模型</button>
+          </div>
+        </section>
+
+        <!-- 系统设置 -->
+        <section id="view-system" class="view settings-view" aria-label="系统设置">
+          <div class="settings-column" id="system-settings">
+            <section class="settings-section" aria-labelledby="set-runtime-title">
+              <h2 id="set-runtime-title" class="settings-section-title">运行状态</h2>
+              <div class="settings-card">
+                <div class="settings-status">
+                  <span class="status-dot ok" aria-hidden="true"></span>
+                  <div class="settings-status-text">
+                    <div class="settings-status-title">网关运行中</div>
+                  </div>
+                  <span class="settings-meta" id="sys-meta">—</span>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-label">网关地址</span>
+                  <div class="settings-value"><code id="sys-gateway" class="mono">—</code></div>
+                  <button type="button" class="btn small subtle" data-copy-target="sys-gateway" aria-label="复制网关地址">复制</button>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-label">模型与调用</span>
+                  <div class="settings-value" id="sys-stats">—</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section hidden" id="set-desktop-section" aria-labelledby="set-desktop-title">
+              <h2 id="set-desktop-title" class="settings-section-title">启动与系统托盘</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">静默启动</span>
+                  <div class="settings-value settings-toggle-value">
+                    <label class="mini-switch" for="set-silent-start">
+                      <input id="set-silent-start" type="checkbox">
+                      <span class="switch" aria-hidden="true"></span>
+                      <span id="set-silent-start-text">关闭</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="settings-row">
+                  <label class="settings-label" for="set-close-action">关闭按钮</label>
+                  <div class="settings-value">
+                    <select id="set-close-action" class="select">
+                      <option value="ask">每次询问</option>
+                      <option value="tray">最小化到系统托盘</option>
+                      <option value="exit">直接关闭应用</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="set-data-title">
+              <h2 id="set-data-title" class="settings-section-title">数据与存储</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">数据目录</span>
+                  <div class="settings-value"><code id="sys-data" class="mono">—</code></div>
+                  <button type="button" class="btn small subtle" data-copy-target="sys-data" aria-label="复制数据目录">复制</button>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-label">数据库</span>
+                  <div class="settings-value">
+                    <code id="sys-db-path" class="mono">—</code>
+                    <span class="settings-caption" id="sys-db-size"></span>
+                  </div>
+                  <button type="button" class="btn small subtle" data-copy-target="sys-db-path" aria-label="复制数据库路径">复制</button>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-label">本地证书</span>
+                  <div class="settings-value"><code id="sys-cert" class="mono">—</code></div>
+                  <button type="button" class="btn small subtle" data-copy-target="sys-cert" aria-label="复制本地证书目录">复制</button>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-label">调用缓存</span>
+                  <div class="settings-value"><span id="sys-cache-stats">暂无记录</span></div>
+                  <button type="button" id="btn-clear-cache" class="btn small danger-subtle">清理缓存</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="set-ide-title">
+              <h2 id="set-ide-title" class="settings-section-title">Antigravity IDE 文件</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">配置文件</span>
+                  <div class="settings-value"><code id="sys-settings" class="mono">—</code></div>
+                  <button type="button" class="btn small subtle" data-copy-target="sys-settings" aria-label="复制 IDE 配置文件路径">复制</button>
+                </div>
+                <div class="settings-row">
+                  <span class="settings-label">状态数据库</span>
+                  <div class="settings-value"><code id="sys-db" class="mono">—</code></div>
+                  <button type="button" class="btn small subtle" data-copy-target="sys-db" aria-label="复制 IDE 状态数据库路径">复制</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- 模型编辑 Sheet -->
+  <div id="modal" class="modal-layer hidden">
+    <div class="mask"></div>
+    <form id="model-form" class="sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title" novalidate>
+      <header class="sheet-head">
+        <div class="sheet-heading">
+          <h2 id="modal-title">添加模型</h2>
+          <p id="modal-sub" class="sheet-sub"></p>
+        </div>
+        <button type="button" id="modal-close" class="icon-btn sheet-close" aria-label="关闭">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+        </button>
+      </header>
+
+      <div class="sheet-body">
+        <section class="form-section" aria-labelledby="sec-provider">
+          <h3 id="sec-provider" class="form-section-title">服务商</h3>
+          <div class="form-card">
+            <div class="form-row">
+              <label class="form-label" for="f-preset">预设</label>
+              <div class="form-control">
+                <select id="f-preset" class="select"></select>
+                <p id="preset-hint" class="form-note"></p>
+              </div>
+            </div>
+            <div class="form-row" id="preset-model-row">
+              <label class="form-label" for="f-presetModel">模型</label>
+              <div class="form-control">
+                <select id="f-presetModel" class="select">
+                  <option value="">自定义模型</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="sec-connection">
+          <h3 id="sec-connection" class="form-section-title">连接</h3>
+          <div class="form-card">
+            <div class="form-row">
+              <label class="form-label" for="f-baseUrl">服务地址</label>
+              <div class="form-control">
+                <input id="f-baseUrl" class="input" required placeholder="https://api.example.com" autocomplete="off" spellcheck="false">
+                <p class="form-note url-preview-row"><span>请求地址</span><code id="f-url-preview" class="url-preview">填写服务地址后显示</code></p>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="f-apiFormat">协议</label>
+              <div class="form-control">
+                <select id="f-apiFormat" class="select">
+                  <option value="chat">OpenAI Chat Completions</option>
+                  <option value="responses">OpenAI Responses</option>
+                  <option value="messages">Anthropic Messages</option>
+                  <option value="generateContent">Gemini generateContent</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="f-apiKey">API Key</label>
+              <div class="form-control">
+                <input id="f-apiKey" class="input" type="password" autocomplete="new-password" placeholder="sk-...">
+                <p id="f-apiKey-hint" class="form-note"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="sec-model">
+          <h3 id="sec-model" class="form-section-title">模型</h3>
+          <div class="form-card">
+            <div class="form-row">
+              <label class="form-label" for="f-modelId">模型 ID</label>
+              <div class="form-control form-control-inline">
+                <input id="f-modelId" class="input" required placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+                <button type="button" id="btn-discover" class="btn subtle">获取模型</button>
+              </div>
+            </div>
+            <div class="form-row hidden" id="discovered-row">
+              <label class="form-label" for="f-discovered">可用模型</label>
+              <div class="form-control">
+                <select id="f-discovered" class="select" disabled>
+                  <option value="">请先获取模型列表</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="f-displayName">显示名称</label>
+              <div class="form-control">
+                <input id="f-displayName" class="input" placeholder="留空则使用模型 ID" autocomplete="off">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="sec-reasoning">
+          <h3 id="sec-reasoning" class="form-section-title">推理</h3>
+          <div class="form-card">
+            <div class="form-row" id="field-reasoning">
+              <label class="form-label" for="f-reasoningEffort">推理强度</label>
+              <div class="form-control">
+                <select id="f-reasoningEffort" class="select">
+                  <option value="">默认</option>
+                  <option value="low">低</option>
+                  <option value="medium">中</option>
+                  <option value="high">高</option>
+                  <option value="xhigh">极高</option>
+                  <option value="max">最大</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row hidden" id="field-thinking-effort">
+              <label class="form-label" for="f-thinkingEffort">思考强度</label>
+              <div class="form-control">
+                <select id="f-thinkingEffort" class="select">
+                  <option value="">默认</option>
+                  <option value="low">低</option>
+                  <option value="medium">中</option>
+                  <option value="high">高</option>
+                  <option value="xhigh">极高</option>
+                  <option value="max">最大</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row hidden" id="field-thinking-budget">
+              <label class="form-label" for="f-thinkingBudget">思考预算</label>
+              <div class="form-control">
+                <div class="input-suffix">
+                  <input id="f-thinkingBudget" class="input" type="number" value="0" min="0" step="1">
+                  <span>Token</span>
+                </div>
+                <p class="form-note">填 0 由模型自适应决定。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <details id="advanced" class="form-advanced">
+          <summary class="advanced-toggle">
+            <span class="advanced-chevron" aria-hidden="true"></span>
+            <span class="advanced-title">高级设置</span>
+            <span class="advanced-summary">端点、能力、Headers 与额外参数</span>
+          </summary>
+          <div class="advanced-body">
+            <section class="form-section" aria-labelledby="sec-endpoint">
+              <h3 id="sec-endpoint" class="form-section-title">端点</h3>
+              <div class="form-card">
+                <div class="form-row">
+                  <span class="form-label">完整请求 URL</span>
+                  <div class="form-control">
+                    <label class="switch-row">
+                      <input id="f-useFullUrl" type="checkbox" class="switch-input">
+                      <span class="switch" aria-hidden="true"></span>
+                      <span class="switch-text">直接使用上方地址，不再追加端点路径</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label class="form-label" for="f-provider">供应商标识</label>
+                  <div class="form-control">
+                    <select id="f-provider" class="select">
+                      <option value="openai">openai</option>
+                      <option value="anthropic">anthropic</option>
+                      <option value="gemini">gemini</option>
+                      <option value="custom">custom</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="form-section" aria-labelledby="sec-limits">
+              <h3 id="sec-limits" class="form-section-title">模型参数</h3>
+              <div class="form-card">
+                <div class="form-row" id="token-row">
+                  <span class="form-label">Token 上限</span>
+                  <div class="form-control token-pair">
+                    <label class="token-field"><span>上下文</span><input id="f-contextWindow" class="input" type="text" inputmode="decimal" value="128K" autocomplete="off" spellcheck="false" placeholder="256K / 1M"></label>
+                    <label class="token-field"><span>最大输出</span><input id="f-maxOutputTokens" class="input" type="number" value="8192" min="1" step="1"></label>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <span class="form-label">能力</span>
+                  <div class="form-control checks">
+                    <label class="check"><input id="f-supportsTools" type="checkbox" checked><span>工具调用</span></label>
+                    <label class="check"><input id="f-supportsImages" type="checkbox"><span>图片</span></label>
+                    <label class="check"><input id="f-supportsThinking" type="checkbox"><span>思考</span></label>
+                    <label class="check"><input id="f-enabled" type="checkbox" checked><span>启用</span></label>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="form-section" aria-labelledby="sec-customize">
+              <h3 id="sec-customize" class="form-section-title">请求定制</h3>
+              <div class="form-card">
+                <div class="form-row form-row-stack">
+                  <div class="form-label-row">
+                    <label class="form-label" for="f-customHeaders">自定义 Headers</label>
+                    <label class="mini-switch">
+                      <input id="f-customHeadersEnabled" type="checkbox" checked>
+                      <span class="switch" aria-hidden="true"></span>
+                      <span>启用</span>
+                    </label>
+                  </div>
+                  <textarea id="f-customHeaders" class="textarea" rows="3" spellcheck="false" placeholder='{"User-Agent": "claude-cli/2.1.177"}'>{}</textarea>
+                  <p class="form-note">JSON 对象，值需为字符串。</p>
+                </div>
+                <div class="form-row form-row-stack">
+                  <div class="form-label-row">
+                    <label class="form-label" for="f-extraBody">额外请求参数</label>
+                    <label class="mini-switch">
+                      <input id="f-extraBodyEnabled" type="checkbox" checked>
+                      <span class="switch" aria-hidden="true"></span>
+                      <span>启用</span>
+                    </label>
+                  </div>
+                  <textarea id="f-extraBody" class="textarea" rows="3" spellcheck="false" placeholder='{"top_p": 0.95}'>{}</textarea>
+                  <p class="form-note">不能覆盖 model、stream、messages、input、tools、system、instructions 等字段。</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="form-section" aria-labelledby="sec-organize">
+              <h3 id="sec-organize" class="form-section-title">整理</h3>
+              <div class="form-card">
+                <div class="form-row">
+                  <label class="form-label" for="f-groupName">分组</label>
+                  <div class="form-control">
+                    <input id="f-groupName" class="input" list="group-options" placeholder="可选，例如「主力模型」" autocomplete="off">
+                    <datalist id="group-options"></datalist>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label class="form-label" for="f-tooltip">备注</label>
+                  <div class="form-control">
+                    <input id="f-tooltip" class="input" autocomplete="off" placeholder="可选，仅在此控制台显示">
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </details>
+      </div>
+
+      <footer class="sheet-foot">
+        <button type="button" id="btn-test-form" class="btn">测试连接</button>
+        <div id="form-result" class="form-result" role="status" aria-live="polite"></div>
+        <span class="grow"></span>
+        <button type="button" id="modal-cancel" class="btn">取消</button>
+        <button type="submit" id="btn-save-model" class="btn primary">添加模型</button>
+      </footer>
+    </form>
+  </div>
+
+  <!-- 确认对话框 -->
+  <div id="confirm" class="modal-layer hidden">
+    <div class="mask"></div>
+    <div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+      <h2 id="confirm-title">确认操作</h2>
+      <p id="confirm-desc"></p>
+      <div class="alert-actions">
+        <button type="button" id="confirm-cancel" class="btn">取消</button>
+        <button type="button" id="confirm-ok" class="btn destructive">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关闭窗口：最小化到托盘或直接关闭（Windows 桌面版） -->
+  <div id="close-dialog" class="modal-layer hidden">
+    <div class="mask"></div>
+    <div class="alert close-alert" role="dialog" aria-modal="true" aria-labelledby="close-title" aria-describedby="close-desc">
+      <h2 id="close-title">关闭 antigravity-byok？</h2>
+      <p id="close-desc">最小化到系统托盘后网关继续运行；直接关闭将停止网关并退出应用。</p>
+      <label class="check close-remember">
+        <input id="close-remember" type="checkbox">
+        <span>记住我的选择，下次不再询问</span>
+      </label>
+      <div class="alert-actions close-actions">
+        <button type="button" id="close-cancel" class="btn subtle">取消</button>
+        <span class="grow"></span>
+        <button type="button" id="close-exit" class="btn destructive">直接关闭</button>
+        <button type="button" id="close-tray" class="btn primary">最小化到系统托盘</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

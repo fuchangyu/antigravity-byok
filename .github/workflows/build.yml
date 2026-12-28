@@ -1,0 +1,113 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      # windows-11-arm / ubuntu-24.04-arm 是 GitHub 面向公开仓库提供的 ARM64 托管 runner；
+      # 私有仓库可删除这两项，或在自托管 ARM64 runner 上执行对应 dist 命令。
+      matrix:
+        include:
+          - name: macos-universal
+            os: macos-latest
+            script: dist:mac:universal
+            rust_targets: aarch64-apple-darwin x86_64-apple-darwin
+            artifact: antigravity-byok-macos-universal
+            paths: |
+              dist/*.dmg
+              dist/*.app
+          - name: windows-x64
+            os: windows-latest
+            script: dist:win
+            rust_targets: ""
+            artifact: antigravity-byok-windows-x64
+            paths: |
+              dist/*x64-portable.zip
+          - name: windows-arm64
+            os: windows-11-arm
+            script: dist:win:arm64
+            rust_targets: aarch64-pc-windows-msvc
+            artifact: antigravity-byok-windows-arm64
+            paths: |
+              dist/*arm64-portable.zip
+          - name: linux-x64
+            os: ubuntu-22.04
+            script: dist:linux
+            rust_targets: ""
+            artifact: antigravity-byok-linux-x64
+            paths: |
+              dist/*.AppImage
+              dist/*.deb
+              dist/*.rpm
+              dist/*linux-x64-portable.tar.gz
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            script: dist:linux
+            rust_targets: ""
+            artifact: antigravity-byok-linux-arm64
+            paths: |
+              dist/*.AppImage
+              dist/*.deb
+              dist/*.rpm
+              dist/*linux-arm64-portable.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Add Rust targets
+        if: matrix.rust_targets != ''
+        run: rustup target add ${{ matrix.rust_targets }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+            patchelf rpm
+      - run: npm install
+      - run: npm test
+      - name: Build
+        run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release/**/*.dmg
+            release/**/*.zip
+            release/**/*.AppImage
+            release/**/*.deb
+            release/**/*.rpm
+            release/**/*.tar.gz

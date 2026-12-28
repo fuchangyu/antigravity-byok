@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+src-tauri/icons/icon.iconset/
+src-tauri/target/
+src-tauri/gen/
+*.log
+.DS_Store
+cursor-byok/
