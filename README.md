@@ -22,7 +22,7 @@
 - **Windows**：x64 / ARM64 免安装便携版 ZIP（Windows 10/11，需 WebView2 Runtime）
 - **Linux**：x64 / ARM64 AppImage、deb、rpm 与便携 tar.gz（glibc 2.35+）
 
-> 当前安装包未做代码签名；macOS 首次打开可能需要在「隐私与安全性」中放行，Windows 可能出现 SmartScreen 提示。
+> macOS 安装包使用 ad-hoc 签名但未经过 Apple 公证，首次打开若提示无法验证开发者，请右键选择「打开」或在「系统设置 → 隐私与安全性」中放行；如提示「已损坏」，可执行 `xattr -dr com.apple.quarantine /Applications/antigravity-byok.app`。Windows 可能出现 SmartScreen 提示。
 
 ## 软件截图
 

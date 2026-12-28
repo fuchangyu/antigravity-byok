@@ -22,7 +22,7 @@ Click a platform button to download the latest release from GitHub Releases:
 - **Windows**: x64 / ARM64 portable ZIP (Windows 10/11, WebView2 Runtime required)
 - **Linux**: x64 / ARM64 AppImage, deb, rpm, and portable tar.gz (glibc 2.35+)
 
-> Builds are currently unsigned. On macOS you may need to allow the app in Privacy & Security on first launch; Windows may show a SmartScreen prompt.
+> macOS builds are ad-hoc signed but not notarized by Apple. On first launch, right-click Open or allow it in System Settings → Privacy & Security. If macOS reports the app is damaged, run `xattr -dr com.apple.quarantine /Applications/antigravity-byok.app`. Windows may show a SmartScreen prompt.
 
 ## Screenshots
 
