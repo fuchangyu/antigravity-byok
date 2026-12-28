@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Assemble a portable Windows build (no installer):
-//   dist/antigravity-byok_<version>_<arch>-portable/{antigravity-byok.exe, WebView2Loader.dll?, README.txt}
-//   dist/antigravity-byok_<version>_<arch>-portable.zip
+//   dist/antigravity-byok_<version>_windows-<arch>-portable/{antigravity-byok.exe, WebView2Loader.dll?, README.txt}
+//   dist/antigravity-byok_<version>_windows-<arch>-portable.zip
 //
 // Usage: node scripts/release/package-win-portable.mjs [--target <rust-target-triple>]
 // Expects a prior `tauri build --no-bundle [--target ...]` so the executable already exists
@@ -47,7 +47,7 @@ if (needsWebView2Dll && !fs.existsSync(dllPath)) {
 }
 const hasDll = needsWebView2Dll && fs.existsSync(dllPath);
 
-const name = `antigravity-byok_${pkg.version}_${arch}-portable`;
+const name = `antigravity-byok_${pkg.version}_windows-${arch}-portable`;
 const distDir = path.join(root, 'dist');
 const stageDir = path.join(distDir, name);
 fs.rmSync(stageDir, { recursive: true, force: true });

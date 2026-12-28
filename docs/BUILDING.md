@@ -16,12 +16,12 @@ npm test             # = cargo test --manifest-path src-tauri/Cargo.toml
 
 | 系统 | 架构 | 命令 | 产物 |
 | --- | --- | --- | --- |
-| macOS | Apple Silicon | `npm run dist:mac:arm64` | `dist/antigravity-byok_<版本>_aarch64.dmg`（及 `dist/antigravity-byok_<版本>_aarch64.app`） |
-| macOS | Intel | `npm run dist:mac:x64` | `dist/antigravity-byok_<版本>_x64.dmg`（及 `dist/antigravity-byok_<版本>_x64.app`） |
+| macOS | Apple Silicon | `npm run dist:mac:arm64` | `dist/antigravity-byok_<版本>_macos-arm64.dmg`（及 `dist/antigravity-byok_<版本>_macos-arm64.app`） |
+| macOS | Intel | `npm run dist:mac:x64` | `dist/antigravity-byok_<版本>_macos-x64.dmg`（及 `dist/antigravity-byok_<版本>_macos-x64.app`） |
 | macOS | 当前主机 | `npm run dist:mac` | `dist/antigravity-byok_<版本>_<arch>.dmg`（及同名 `.app`） |
-| Windows | x64 | `npm run dist:win`（Windows）/ `npm run dist:win:cross`（macOS 交叉） | `dist/antigravity-byok_<版本>_x64-portable.zip` |
-| Windows | ARM64 | `npm run dist:win:arm64`（Windows ARM64 或带 ARM64 MSVC 工具链的 Windows） | `dist/antigravity-byok_<版本>_arm64-portable.zip` |
-| Linux | x64 / ARM64 | `npm run dist:linux`（Linux） | `dist/*.AppImage`、`dist/*.deb`、`dist/*.rpm` 与 `dist/antigravity-byok_<版本>_linux-<arch>-portable.tar.gz` |
+| Windows | x64 | `npm run dist:win`（Windows）/ `npm run dist:win:cross`（macOS 交叉） | `dist/antigravity-byok_<版本>_windows-x64-portable.zip` |
+| Windows | ARM64 | `npm run dist:win:arm64`（Windows ARM64 或带 ARM64 MSVC 工具链的 Windows） | `dist/antigravity-byok_<版本>_windows-arm64-portable.zip` |
+| Linux | x64 / ARM64 | `npm run dist:linux`（Linux） | `dist/antigravity-byok_<版本>_linux-<arch>.AppImage` / `.deb` / `.rpm` 与 `dist/antigravity-byok_<版本>_linux-<arch>-portable.tar.gz` |
 | 当前宿主全部 | — | `npm run dist:all` | macOS 上构建 arm64 / x64 与 Windows x64 交叉；Linux 上构建全部 Linux 包；并写入 `dist/SHA256SUMS.txt` |
 
 前置条件：
@@ -32,7 +32,7 @@ npm test             # = cargo test --manifest-path src-tauri/Cargo.toml
 - Windows 原生：Visual Studio Build Tools（C++ 桌面开发）与 WebView2 Runtime；ARM64 需 `rustup target add aarch64-pc-windows-msvc`。
 - Linux：`libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm`。Tauri 在 Linux 上的 WebKitGTK 依赖无法从 macOS 交叉编译，请在 Linux 主机或 CI 中构建。
 
-Windows 版是 **便携版（免安装）**：`dist/antigravity-byok_0.2.0_x64-portable.zip` 解压后直接双击 `antigravity-byok.exe` 即可运行，无需额外的 `WebView2Loader.dll`（MSVC 原生 / ARM64 与 GNU x64 交叉版均已静态链接 WebView2 Loader；GNU 交叉版由 `src-tauri/build.rs` 与 `src-tauri/win-shims/` 提供 MSVC 运行时兼容 shim），不写注册表、不创建开始菜单，删除文件夹即卸载。系统需自带 WebView2 Runtime（Windows 10/11 通常已内置）。
+Windows 版是 **便携版（免安装）**：`dist/antigravity-byok_<版本>_windows-x64-portable.zip` 解压后直接双击 `antigravity-byok.exe` 即可运行，无需额外的 `WebView2Loader.dll`（MSVC 原生 / ARM64 与 GNU x64 交叉版均已静态链接 WebView2 Loader；GNU 交叉版由 `src-tauri/build.rs` 与 `src-tauri/win-shims/` 提供 MSVC 运行时兼容 shim），不写注册表、不创建开始菜单，删除文件夹即卸载。系统需自带 WebView2 Runtime（Windows 10/11 通常已内置）。
 
 Linux 便携版解压后运行 `./antigravity-byok`，同目录附带 `antigravity-byok.desktop` 与图标，可按 `README.txt` 安装到应用菜单。AppImage / deb / rpm 由 Tauri 生成，声明依赖 `libwebkit2gtk-4.1-0`、`libgtk-3-0`（RPM 为 `webkit2gtk4.1`、`gtk3`）。
 

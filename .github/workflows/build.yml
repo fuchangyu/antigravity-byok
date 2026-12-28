@@ -24,31 +24,30 @@ jobs:
             rust_targets: aarch64-apple-darwin x86_64-apple-darwin
             artifact: antigravity-byok-macos
             paths: |
-              dist/*aarch64.dmg
-              dist/*x64.dmg
+              dist/*macos-*.dmg
           - name: windows-x64
             os: windows-latest
             script: dist:win
             rust_targets: ""
             artifact: antigravity-byok-windows-x64
             paths: |
-              dist/*x64-portable.zip
+              dist/*windows-x64-portable.zip
           - name: windows-arm64
             os: windows-11-arm
             script: dist:win:arm64
             rust_targets: aarch64-pc-windows-msvc
             artifact: antigravity-byok-windows-arm64
             paths: |
-              dist/*arm64-portable.zip
+              dist/*windows-arm64-portable.zip
           - name: linux-x64
             os: ubuntu-22.04
             script: dist:linux
             rust_targets: ""
             artifact: antigravity-byok-linux-x64
             paths: |
-              dist/*.AppImage
-              dist/*.deb
-              dist/*.rpm
+              dist/*linux-x64*.AppImage
+              dist/*linux-x64*.deb
+              dist/*linux-x64*.rpm
               dist/*linux-x64-portable.tar.gz
           - name: linux-arm64
             os: ubuntu-24.04-arm
@@ -56,9 +55,9 @@ jobs:
             rust_targets: ""
             artifact: antigravity-byok-linux-arm64
             paths: |
-              dist/*.AppImage
-              dist/*.deb
-              dist/*.rpm
+              dist/*linux-arm64*.AppImage
+              dist/*linux-arm64*.deb
+              dist/*linux-arm64*.rpm
               dist/*linux-arm64-portable.tar.gz
     steps:
       - uses: actions/checkout@v4

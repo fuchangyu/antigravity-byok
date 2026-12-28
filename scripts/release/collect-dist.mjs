@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copy Tauri bundle outputs into dist/ so every final artifact lives in one place:
-//   macOS   -> dist/antigravity-byok_<version>_<arch>.dmg 与同名 .app
-//   Linux   -> dist/*.AppImage / *.deb / *.rpm
+//   macOS   -> dist/antigravity-byok_<version>_macos-<arch>.dmg 与同名 .app
+//   Linux   -> dist/antigravity-byok_<version>_linux-<arch>.AppImage / .deb / .rpm
 //   Windows -> 便携 zip 由 package-win-portable.mjs 直接写入 dist/
 //
 // Usage: node scripts/release/collect-dist.mjs [--target <rust-target-triple>] [--platform darwin|linux|win32]
@@ -41,29 +41,32 @@ function copyDirToDist(src, destName) {
   copied.push(path.relative(root, dest));
 }
 
-function macArchSuffix() {
-  if (target.startsWith('x86_64')) return 'x64';
-  if (target.startsWith('aarch64')) return 'aarch64';
-  return process.arch === 'arm64' ? 'aarch64' : 'x64';
+function targetArch() {
+  if (target.startsWith('x86_64') || target.startsWith('amd64')) return 'x64';
+  if (target.startsWith('aarch64') || target.startsWith('arm64')) return 'arm64';
+  return process.arch === 'arm64' ? 'arm64' : 'x64';
 }
 
 if (platform === 'darwin') {
+  const arch = targetArch();
   const dmgDir = path.join(bundleDir, 'dmg');
   const appDir = path.join(bundleDir, 'macos');
   if (fs.existsSync(dmgDir)) {
     for (const file of fs.readdirSync(dmgDir).filter((name) => name.endsWith('.dmg')).sort()) {
       const full = path.join(dmgDir, file);
-      if (fs.statSync(full).isFile()) copyFileToDist(full, file);
+      if (fs.statSync(full).isFile()) {
+        copyFileToDist(full, `antigravity-byok_${version}_macos-${arch}.dmg`);
+      }
     }
   }
-  const suffix = macArchSuffix();
   if (fs.existsSync(appDir)) {
     const app = fs.readdirSync(appDir).find((name) => name.endsWith('.app'));
     if (app && fs.statSync(path.join(appDir, app)).isDirectory()) {
-      copyDirToDist(path.join(appDir, app), `antigravity-byok_${version}_${suffix}.app`);
+      copyDirToDist(path.join(appDir, app), `antigravity-byok_${version}_macos-${arch}.app`);
     }
   }
 } else if (platform === 'linux') {
+  const arch = targetArch();
   const groups = [
     ['appimage', '.AppImage'],
     ['deb', '.deb'],
@@ -74,7 +77,9 @@ if (platform === 'darwin') {
     if (!fs.existsSync(dir)) continue;
     for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(ext)).sort()) {
       const full = path.join(dir, file);
-      if (fs.statSync(full).isFile()) copyFileToDist(full, file);
+      if (fs.statSync(full).isFile()) {
+        copyFileToDist(full, `antigravity-byok_${version}_linux-${arch}${ext}`);
+      }
     }
   }
 } else if (platform === 'win32') {
