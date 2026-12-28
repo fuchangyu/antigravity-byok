@@ -4,12 +4,22 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish_run_id:
+        description: "Publish artifacts from an existing workflow run without rebuilding"
+        required: false
+        default: ""
+      publish_tag:
+        description: "Release tag for publish_run_id"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   package:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.publish_run_id != '') }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -103,6 +113,32 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          generate_release_notes: true
+          files: |
+            release/**/*.dmg
+            release/**/*.zip
+            release/**/*.AppImage
+            release/**/*.deb
+            release/**/*.rpm
+            release/**/*.tar.gz
+
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_run_id != '' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.publish_tag }}
           generate_release_notes: true
           files: |
             release/**/*.dmg
