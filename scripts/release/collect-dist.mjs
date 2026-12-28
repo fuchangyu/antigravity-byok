@@ -42,7 +42,6 @@ function copyDirToDist(src, destName) {
 }
 
 function macArchSuffix() {
-  if (target === 'universal-apple-darwin') return 'universal';
   if (target.startsWith('x86_64')) return 'x64';
   if (target.startsWith('aarch64')) return 'aarch64';
   return process.arch === 'arm64' ? 'aarch64' : 'x64';

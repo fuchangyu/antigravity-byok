@@ -18,7 +18,7 @@ Click a platform button to download the latest release from GitHub Releases:
 [![Windows](https://img.shields.io/badge/Windows-Download%20Portable%20ZIP-0078D4?logo=windows&logoColor=white)](https://github.com/fuchangyu/antigravity-byok/releases/latest)
 [![Linux](https://img.shields.io/badge/Linux-Download%20AppImage%20%2F%20deb%20%2F%20rpm-FCC624?logo=linux&logoColor=black)](https://github.com/fuchangyu/antigravity-byok/releases/latest)
 
-- **macOS**: Apple Silicon / Intel / Universal DMG (macOS 11+)
+- **macOS**: Separate Apple Silicon (arm64) / Intel (x64) DMGs (macOS 11+)
 - **Windows**: x64 / ARM64 portable ZIP (Windows 10/11, WebView2 Runtime required)
 - **Linux**: x64 / ARM64 AppImage, deb, rpm, and portable tar.gz (glibc 2.35+)
 

@@ -12,7 +12,6 @@
     "dist:mac": "tauri build --bundles app,dmg && node scripts/release/collect-dist.mjs",
     "dist:mac:arm64": "tauri build --target aarch64-apple-darwin --bundles app,dmg && node scripts/release/collect-dist.mjs --target aarch64-apple-darwin",
     "dist:mac:x64": "tauri build --target x86_64-apple-darwin --bundles app,dmg && node scripts/release/collect-dist.mjs --target x86_64-apple-darwin",
-    "dist:mac:universal": "tauri build --target universal-apple-darwin --bundles app,dmg && node scripts/release/collect-dist.mjs --target universal-apple-darwin",
     "dist:win": "tauri build --no-bundle && node scripts/release/package-win-portable.mjs",
     "dist:win:arm64": "tauri build --no-bundle --target aarch64-pc-windows-msvc && node scripts/release/package-win-portable.mjs --target aarch64-pc-windows-msvc",
     "dist:win:cross": "tauri build --no-bundle --target x86_64-pc-windows-gnu && node scripts/release/package-win-portable.mjs --target x86_64-pc-windows-gnu",

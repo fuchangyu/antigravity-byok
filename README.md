@@ -18,7 +18,7 @@
 [![Windows](https://img.shields.io/badge/Windows-Download%20Portable%20ZIP-0078D4?logo=windows&logoColor=white)](https://github.com/fuchangyu/antigravity-byok/releases/latest)
 [![Linux](https://img.shields.io/badge/Linux-Download%20AppImage%20%2F%20deb%20%2F%20rpm-FCC624?logo=linux&logoColor=black)](https://github.com/fuchangyu/antigravity-byok/releases/latest)
 
-- **macOS**：Apple Silicon / Intel / Universal DMG（最低 macOS 11）
+- **macOS**：Apple Silicon（arm64）/ Intel（x64）单架构 DMG（最低 macOS 11）
 - **Windows**：x64 / ARM64 免安装便携版 ZIP（Windows 10/11，需 WebView2 Runtime）
 - **Linux**：x64 / ARM64 AppImage、deb、rpm 与便携 tar.gz（glibc 2.35+）
 

@@ -12,23 +12,22 @@ npm test             # = cargo test --manifest-path src-tauri/Cargo.toml
 
 ## 打包（多系统版本）
 
-支持 **macOS（Apple Silicon / Intel / Universal）**、**Windows（x64 / ARM64 便携版）**、**Linux（x64 / ARM64 的 AppImage、deb、rpm 与便携 tar.gz）**。所有最终产物统一输出到仓库根目录的 `dist/`（`src-tauri/target/` 仅保留编译中间目录）：
+支持 **macOS（Apple Silicon / Intel 单架构）**、**Windows（x64 / ARM64 便携版）**、**Linux（x64 / ARM64 的 AppImage、deb、rpm 与便携 tar.gz）**。所有最终产物统一输出到仓库根目录的 `dist/`（`src-tauri/target/` 仅保留编译中间目录）：
 
 | 系统 | 架构 | 命令 | 产物 |
 | --- | --- | --- | --- |
 | macOS | Apple Silicon | `npm run dist:mac:arm64` | `dist/antigravity-byok_<版本>_aarch64.dmg`（及 `dist/antigravity-byok_<版本>_aarch64.app`） |
 | macOS | Intel | `npm run dist:mac:x64` | `dist/antigravity-byok_<版本>_x64.dmg`（及 `dist/antigravity-byok_<版本>_x64.app`） |
-| macOS | Universal | `npm run dist:mac:universal` | `dist/antigravity-byok_<版本>_universal.dmg`（及 `dist/antigravity-byok_<版本>_universal.app`） |
 | macOS | 当前主机 | `npm run dist:mac` | `dist/antigravity-byok_<版本>_<arch>.dmg`（及同名 `.app`） |
 | Windows | x64 | `npm run dist:win`（Windows）/ `npm run dist:win:cross`（macOS 交叉） | `dist/antigravity-byok_<版本>_x64-portable.zip` |
 | Windows | ARM64 | `npm run dist:win:arm64`（Windows ARM64 或带 ARM64 MSVC 工具链的 Windows） | `dist/antigravity-byok_<版本>_arm64-portable.zip` |
 | Linux | x64 / ARM64 | `npm run dist:linux`（Linux） | `dist/*.AppImage`、`dist/*.deb`、`dist/*.rpm` 与 `dist/antigravity-byok_<版本>_linux-<arch>-portable.tar.gz` |
-| 当前宿主全部 | — | `npm run dist:all` | macOS 上构建 arm64 / x64 / universal 与 Windows x64 交叉；Linux 上构建全部 Linux 包；并写入 `dist/SHA256SUMS.txt` |
+| 当前宿主全部 | — | `npm run dist:all` | macOS 上构建 arm64 / x64 与 Windows x64 交叉；Linux 上构建全部 Linux 包；并写入 `dist/SHA256SUMS.txt` |
 
 前置条件：
 
 - 通用：Rust stable + Node.js 20+，先执行 `npm install`。
-- macOS：Xcode Command Line Tools；构建 x64 / Universal 需 `rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
+- macOS：Xcode Command Line Tools；构建 arm64 / x64 分别需 `rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
 - Windows x64 交叉（在 macOS 上）：`rustup target add x86_64-pc-windows-gnu`、`brew install mingw-w64`；`.cargo/config.toml` 已配置链接器。
 - Windows 原生：Visual Studio Build Tools（C++ 桌面开发）与 WebView2 Runtime；ARM64 需 `rustup target add aarch64-pc-windows-msvc`。
 - Linux：`libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm`。Tauri 在 Linux 上的 WebKitGTK 依赖无法从 macOS 交叉编译，请在 Linux 主机或 CI 中构建。
@@ -37,6 +36,6 @@ Windows 版是 **便携版（免安装）**：`dist/antigravity-byok_0.2.0_x64-p
 
 Linux 便携版解压后运行 `./antigravity-byok`，同目录附带 `antigravity-byok.desktop` 与图标，可按 `README.txt` 安装到应用菜单。AppImage / deb / rpm 由 Tauri 生成，声明依赖 `libwebkit2gtk-4.1-0`、`libgtk-3-0`（RPM 为 `webkit2gtk4.1`、`gtk3`）。
 
-仓库自带 `.github/workflows/build.yml`：推送 `v*` tag 或手动触发时，并行构建 macOS Universal、Windows x64 / ARM64、Linux x64 / ARM64 并上传产物；推送 tag 时自动创建 GitHub Release 并附加全部安装包（Windows ARM64 与 Linux ARM64 使用 GitHub 面向公开仓库提供的 ARM64 托管 runner，私有仓库可删去对应矩阵项或改用自托管 runner）。图标可用 `python3 scripts/generate-icons.py` 重新生成。
+仓库自带 `.github/workflows/build.yml`：推送 `v*` tag 或手动触发时，并行构建 macOS arm64 / x64、Windows x64 / ARM64、Linux x64 / ARM64 并上传产物；推送 tag 时自动创建 GitHub Release 并附加全部安装包（Windows ARM64 与 Linux ARM64 使用 GitHub 面向公开仓库提供的 ARM64 托管 runner，私有仓库可删去对应矩阵项或改用自托管 runner）。图标可用 `python3 scripts/generate-icons.py` 重新生成。
 
 > 说明：Windows 与 Linux 产物未经代码签名，首次运行可能分别出现 SmartScreen /「未知发布者」提示；Windows 便携版需在 Windows 10/11（x64）或 Windows 11 ARM64 上运行，Linux 版需 glibc 2.35+（Ubuntu 22.04+ / Debian 12+ / Fedora 36+）。仓库的 Windows x64 交叉产物已在 Windows 11 虚拟机中用 Antigravity App 2.43.0 完成端到端冒烟验证（接入、启动与还原）；发布前建议仍在本机各平台确认。

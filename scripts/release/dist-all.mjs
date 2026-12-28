@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build every distributable target available on the current host:
-//   macOS   -> arm64 / x64 / universal (app + dmg) + Windows x64 portable (if cross toolchain present)
+//   macOS   -> arm64 / x64 (app + dmg) + Windows x64 portable (if cross toolchain present)
 //   Windows -> portable zip for the host architecture
 //   Linux   -> AppImage / deb / rpm + portable tar.gz
 //
@@ -74,7 +74,6 @@ if (process.platform === 'darwin') {
   }
   runNpm('dist:mac:arm64');
   runNpm('dist:mac:x64');
-  runNpm('dist:mac:universal');
 
   if (flags.has('--no-windows')) {
     log('已跳过 Windows 交叉编译（--no-windows）');
