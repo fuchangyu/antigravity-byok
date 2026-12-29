@@ -1,0 +1,56 @@
+name: 💡 Feature request / 功能建议
+description: Suggest an idea or improvement / 新功能、新模型服务商或体验改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your idea! / 感谢提出建议，请尽量说明使用场景。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve? / 想解决什么问题？
+      description: Describe the situation or pain point, not just the solution. / 请描述使用场景或痛点，而不仅仅是方案。
+      placeholder: |
+        I want to use ... with Antigravity, but currently ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / 期望的方案
+      description: What should antigravity-byok do? Mockups or examples are welcome. / 希望它怎么做，有示意图或参考更好。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 考虑过的替代方案
+      description: Other tools or workarounds you tried. / 试过哪些其他工具或绕过方式。
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related area / 相关模块
+      options:
+        - Model configuration / 模型配置
+        - Protocol gateway / 协议网关
+        - Client integration (IDE / App / CLI) / 端接入
+        - Dashboard & call details / 数据概览与调用明细
+        - System settings / 系统设置
+        - Packaging & installation / 安装与打包
+        - Documentation / 文档
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution / 参与
+      options:
+        - label: I would be willing to help test this or open a pull request. / 我愿意协助测试或提交 PR。

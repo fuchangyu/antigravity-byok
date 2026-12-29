@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Social preview (1280x640) source. Render from the repo root:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,640 --screenshot=docs/images/social-preview.png "file://$(pwd)/scripts/generate-social-preview.html"
+-->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  background:#0d0f14;color:#fff;position:relative}
+.bg{position:absolute;inset:0;background:
+  radial-gradient(900px 520px at 82% 38%, rgba(99,102,241,.38), transparent 62%),
+  radial-gradient(700px 420px at 8% 108%, rgba(56,189,248,.16), transparent 60%),
+  linear-gradient(135deg,#0b0d12 0%,#11141d 55%,#0d1018 100%)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(180deg,rgba(0,0,0,.9),rgba(0,0,0,.25))}
+.left{position:absolute;left:64px;top:56px;width:600px}
+.brand{display:flex;align-items:center;gap:20px}
+.brand img{width:78px;height:78px;border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.brand h1{font-size:56px;letter-spacing:-1.6px;font-weight:760;line-height:1}
+.kicker{margin-top:34px;font-size:15px;font-weight:650;letter-spacing:2.4px;color:#9aa4ff;text-transform:uppercase}
+.tagline{margin-top:12px;font-size:38px;line-height:1.22;font-weight:720;letter-spacing:-.6px}
+.tagline span{background:linear-gradient(90deg,#a5b4fc,#818cf8 45%,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin-top:16px;font-size:20px;line-height:1.5;color:#b6bfd0;font-weight:450}
+.sub b{color:#e8ecf5;font-weight:600}
+.chips{margin-top:26px;display:flex;flex-wrap:wrap;gap:9px;width:560px}
+.chip{font-size:15px;font-weight:560;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.12);color:#dbe2f0}
+.foot{position:absolute;left:64px;bottom:44px;display:flex;align-items:center;gap:12px;font-size:15px;white-space:nowrap;color:#8f99ad;font-weight:520}
+.foot i{width:4px;height:4px;border-radius:50%;background:#4b5568;display:inline-block}
+.dot{color:#a5b4fc}
+.shot-wrap{position:absolute;right:-108px;top:100px;width:760px;transform:rotate(-3deg);transform-origin:center}
+.shot{width:100%;display:block;border-radius:14px;border:1px solid rgba(255,255,255,.16);box-shadow:0 40px 90px rgba(0,0,0,.68),0 0 0 8px rgba(255,255,255,.035)}
+.badge{position:absolute;right:72px;top:70px;display:flex;gap:8px;align-items:center;background:rgba(16,185,129,.13);border:1px solid rgba(52,211,153,.35);color:#6ee7b7;font-size:14px;font-weight:600;padding:7px 12px;border-radius:999px;backdrop-filter:blur(8px)}
+.badge s{width:7px;height:7px;border-radius:50%;background:#34d399;display:inline-block}
+</style></head>
+<body>
+<div class="bg"></div><div class="grid"></div>
+<div class="left">
+  <div class="brand"><img src="../src-tauri/icons/icon.png" alt=""><h1>antigravity-byok</h1></div>
+  <div class="kicker">Local BYOK desktop gateway</div>
+  <div class="tagline">Bring your own model to<br><span>Google Antigravity</span></div>
+  <div class="sub"><b>IDE · App · CLI</b> — one click to connect, one click to restore.<br>Your API keys stay local and encrypted.</div>
+  <div class="chips">
+    <span class="chip">DeepSeek</span><span class="chip">Kimi</span><span class="chip">Zhipu GLM</span><span class="chip">Claude</span><span class="chip">Gemini</span><span class="chip">OpenAI</span><span class="chip">OpenRouter</span><span class="chip">Ollama</span>
+  </div>
+</div>
+<div class="foot"><span class="dot">Rust + Tauri v2</span><i></i><span>macOS · Windows · Linux</span><i></i><span>MIT Open Source</span></div>
+<div class="shot-wrap"><img class="shot" src="../docs/images/models.png" alt=""></div>
+<div class="badge"><s></s>OpenAI · Anthropic · Gemini compatible</div>
+</body></html>

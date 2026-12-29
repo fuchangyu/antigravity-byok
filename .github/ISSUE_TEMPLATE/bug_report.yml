@@ -1,0 +1,93 @@
+name: 🐛 Bug report / 问题反馈
+description: Something is not working as expected / 功能异常、报错或显示问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please search existing issues first.
+        提交前请先搜索是否已有相同问题，并**不要粘贴 API Key 或完整聊天内容**。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / 问题描述
+      description: A clear description of the bug and what you expected instead. / 发生了什么，你期望的结果是什么。
+      placeholder: |
+        When I ..., the app ...
+        Expected: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: antigravity-byok version / 版本
+      description: Shown in System Settings, or the release tag / 系统设置中显示的版本或 Release 标签
+      placeholder: "e.g. 0.2.3"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / 操作系统
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows x64
+        - Windows ARM64
+        - Linux x64
+        - Linux ARM64
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: Antigravity client / 客户端
+      options:
+        - Antigravity IDE
+        - Antigravity App
+        - Antigravity CLI
+        - Not related to a specific client / 与具体客户端无关
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: input
+    id: provider
+    attributes:
+      label: Model provider & protocol / 模型服务商与协议
+      description: e.g. DeepSeek, OpenRouter, Ollama — Chat Completions / Responses / Messages / generateContent
+      placeholder: "e.g. DeepSeek · chat"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, error messages, or screenshots / 日志、报错或截图
+      description: Drag in screenshots or paste relevant errors (remove keys and personal data first). / 可拖入截图或粘贴报错，请先移除密钥与隐私信息。
+      render: text
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist / 确认
+      options:
+        - label: I searched existing issues and this has not been reported yet. / 我已搜索现有 Issue，未发现重复。
+          required: true
+        - label: I removed API keys and other sensitive data from this report. / 我已移除报告中的 API Key 等敏感信息。
+          required: true
