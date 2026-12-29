@@ -100,6 +100,7 @@ node scripts/benchmark/gateway-bench.mjs
 - [使用说明](docs/USAGE.md)：快速开始、模型配置与 Windows 托盘说明
 - [架构说明](docs/ARCHITECTURE.md)：三端接入、调用链路、模块职责与已知边界
 - [构建与发布](docs/BUILDING.md)：测试、多平台打包与 GitHub Actions 发布
+- [贡献指南](CONTRIBUTING.md)：开发分支、合并与发布流程
 
 ```bash
 npm install          # 安装 @tauri-apps/cli
