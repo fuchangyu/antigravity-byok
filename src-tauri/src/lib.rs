@@ -14,7 +14,10 @@ pub fn run() {
         let silent = desktop::silent_start_requested();
 
         let app = tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![desktop::desktop_close_action])
+            .invoke_handler(tauri::generate_handler![
+                desktop::desktop_close_action,
+                desktop::desktop_save_export
+            ])
             .setup(move |app| {
                 let tray_ready = match desktop::create_tray(app.handle()) {
                     Ok(()) => true,

@@ -3,10 +3,13 @@ use crate::gateway::model_config::{
     is_local_url, normalize_api_format, normalize_base_url, normalize_effort,
     provider_for_format, reserved_extra_key,
 };
+use crate::gateway::security;
 use chrono::{SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::fs;
+use std::io::Cursor;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,6 +136,16 @@ pub struct CallRecord {
     pub completion_tokens: i64,
     pub error: Option<String>,
     pub created_at: String,
+    pub has_detail: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallDetail {
+    #[serde(flatten)]
+    pub call: CallRecord,
+    pub request_data: Option<Value>,
+    pub response_data: Option<Value>,
 }
 
 #[derive(Debug, Default, Clone, Serialize)]
@@ -146,9 +159,14 @@ pub struct NewCall {
     pub prompt_tokens: i64,
     pub completion_tokens: i64,
     pub error: Option<String>,
+    /// JSON input saved only while detailed mode is enabled.
+    pub request_data: Option<String>,
+    /// JSON output saved only while detailed mode is enabled.
+    pub response_data: Option<String>,
 }
 
 static DB: OnceLock<Mutex<Connection>> = OnceLock::new();
+static DB_KEY: OnceLock<[u8; 32]> = OnceLock::new();
 
 pub fn now_iso() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
@@ -196,8 +214,8 @@ CREATE TABLE IF NOT EXISTS models (
   base_url TEXT NOT NULL,
   api_key TEXT NOT NULL DEFAULT '',
   model_id TEXT NOT NULL,
-  context_window INTEGER NOT NULL DEFAULT 131072,
-  max_output_tokens INTEGER NOT NULL DEFAULT 8192,
+  context_window INTEGER NOT NULL DEFAULT 1048576,
+  max_output_tokens INTEGER NOT NULL DEFAULT 131072,
   supports_images INTEGER NOT NULL DEFAULT 0,
   supports_tools INTEGER NOT NULL DEFAULT 1,
   supports_thinking INTEGER NOT NULL DEFAULT 0,
@@ -252,39 +270,121 @@ fn migrate_models(db: &Connection) -> Result<(), String> {
     Ok(())
 }
 
+fn persist_db(db: &Connection) -> Result<(), String> {
+    let key = DB_KEY
+        .get()
+        .ok_or_else(|| "本地数据库密钥尚未初始化".to_string())?;
+    let data = db
+        .serialize("main")
+        .map_err(|e| format!("序列化本地数据库失败：{e}"))?;
+    let encrypted = security::encrypt_db(key, &data)?;
+    drop(data);
+    security::write_private_file(&db_path(), &encrypted)
+}
+
+fn migrate_plaintext_database(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    let old = Connection::open(path).map_err(|e| format!("打开旧版数据库失败：{e}"))?;
+    let _ = old.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    let tmp = data_dir().join("byok.migrate.tmp");
+    let _ = fs::remove_file(&tmp);
+    old.execute(
+        "VACUUM INTO ?1",
+        params![tmp.to_string_lossy().to_string()],
+    )
+    .map_err(|e| format!("迁移旧版数据库失败：{e}"))?;
+    drop(old);
+    let bytes = fs::read(&tmp).map_err(|e| format!("读取迁移后的数据库失败：{e}"))?;
+    let _ = fs::remove_file(&tmp);
+    let _ = fs::remove_file(format!("{}-wal", path.display()));
+    let _ = fs::remove_file(format!("{}-shm", path.display()));
+    Ok(bytes)
+}
+
+fn deserialize_in_memory(plain: &[u8]) -> Result<Connection, String> {
+    let mut db = Connection::open_in_memory().map_err(|e| e.to_string())?;
+    db.deserialize_read_exact("main", Cursor::new(plain), plain.len(), false)
+        .map_err(|e| format!("解密后的本地数据库无法加载：{e}"))?;
+    Ok(db)
+}
+
+fn migrate_calls(db: &Connection) -> Result<(), String> {
+    let mut stmt = db
+        .prepare("PRAGMA table_info(calls)")
+        .map_err(|e| e.to_string())?;
+    let existing: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    drop(stmt);
+    for column in ["request_data", "response_data"] {
+        if !existing.iter().any(|name| name == column) {
+            db.execute(&format!("ALTER TABLE calls ADD COLUMN {column} TEXT"), [])
+                .map_err(|e| format!("迁移 calls 表失败（{column}）：{e}"))?;
+        }
+    }
+    Ok(())
+}
+
+fn open_database() -> Result<Connection, String> {
+    fs::create_dir_all(data_dir()).map_err(|e| format!("创建数据目录失败：{e}"))?;
+    let key = security::load_or_create_key()?;
+    let _ = DB_KEY.set(key);
+    let path = db_path();
+    let db = if path.exists() {
+        let raw = fs::read(&path).map_err(|e| format!("读取本地数据库失败：{e}"))?;
+        let plain = if security::is_encrypted(&raw) {
+            security::decrypt_db(&key, &raw)?
+        } else if security::is_plaintext_sqlite(&raw) {
+            // Upgrade a pre-encryption database in place: snapshot it, then
+            // the encrypted file is written atomically below.
+            migrate_plaintext_database(&path)?
+        } else {
+            return Err("本地数据库文件格式无法识别，请检查 byok.db".to_string());
+        };
+        deserialize_in_memory(&plain)?
+    } else {
+        Connection::open_in_memory().map_err(|e| e.to_string())?
+    };
+    db.execute_batch(CREATE_MODELS_SQL)
+        .map_err(|e| format!("初始化 models 表失败：{e}"))?;
+    migrate_models(&db)?;
+    db.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS calls (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          model_id TEXT,
+          model_name TEXT,
+          status INTEGER,
+          stream INTEGER,
+          ttft_ms INTEGER,
+          duration_ms INTEGER,
+          prompt_tokens INTEGER,
+          completion_tokens INTEGER,
+          error TEXT,
+          request_data TEXT,
+          response_data TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS integration (
+          key TEXT PRIMARY KEY,
+          value TEXT
+        );
+        CREATE TABLE IF NOT EXISTS settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+        "#,
+    )
+    .map_err(|e| format!("初始化本地数据库失败：{e}"))?;
+    migrate_calls(&db)?;
+    persist_db(&db)?;
+    Ok(db)
+}
+
 fn conn<'a>() -> Result<std::sync::MutexGuard<'a, Connection>, String> {
     let mutex = DB.get_or_init(|| {
-        std::fs::create_dir_all(data_dir()).expect("create data dir");
-        let db = Connection::open(db_path()).expect("open byok.db");
-        db.execute_batch("PRAGMA journal_mode = WAL;").expect("wal");
-        db.execute_batch(CREATE_MODELS_SQL).expect("init models schema");
-        migrate_models(&db).expect("migrate models schema");
-        db.execute_batch(
-            r#"
-            CREATE TABLE IF NOT EXISTS calls (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              model_id TEXT,
-              model_name TEXT,
-              status INTEGER,
-              stream INTEGER,
-              ttft_ms INTEGER,
-              duration_ms INTEGER,
-              prompt_tokens INTEGER,
-              completion_tokens INTEGER,
-              error TEXT,
-              created_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS integration (
-              key TEXT PRIMARY KEY,
-              value TEXT
-            );
-            CREATE TABLE IF NOT EXISTS settings (
-              key TEXT PRIMARY KEY,
-              value TEXT NOT NULL
-            );
-            "#,
-        )
-        .expect("init schema");
+        let db = open_database().expect("open encrypted byok.db");
         Mutex::new(db)
     });
     Ok(mutex.lock().unwrap_or_else(PoisonError::into_inner))
@@ -549,8 +649,8 @@ impl ModelInput {
             base_url: self.base_url.unwrap_or_default(),
             api_key: self.api_key.unwrap_or_default(),
             model_id: self.model_id.unwrap_or_default(),
-            context_window: self.context_window.unwrap_or(131072),
-            max_output_tokens: self.max_output_tokens.unwrap_or(8192),
+            context_window: self.context_window.unwrap_or(1048576),
+            max_output_tokens: self.max_output_tokens.unwrap_or(131072),
             supports_images: self.supports_images.unwrap_or(false),
             supports_tools: self.supports_tools.unwrap_or(true),
             supports_thinking: self.supports_thinking.unwrap_or(false),
@@ -708,6 +808,15 @@ fn insert_params(model: &ModelConfig) -> Vec<Box<dyn rusqlite::ToSql + '_>> {
     ]
 }
 
+fn update_model_row(db: &Connection, next: &ModelConfig) -> Result<(), String> {
+    db.execute(
+        "UPDATE models SET name=?2, display_name=?4, provider=?5, api_format=?6, base_url=?7, api_key=?8, model_id=?9, context_window=?10, max_output_tokens=?11, supports_images=?12, supports_tools=?13, supports_thinking=?14, reasoning_effort=?15, custom_headers=?16, extra_body=?17, enabled=?18, sort_order=?19, updated_at=?21, use_full_url=?22, tooltip=?23, group_name=?24, custom_headers_enabled=?25, extra_body_enabled=?26, thinking_effort=?27, thinking_budget_tokens=?28 WHERE id=?1",
+        rusqlite::params_from_iter(insert_params(next)),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn save_model(input: ModelInput, existing_id: Option<&str>) -> Result<ModelConfig, String> {
     let db = conn()?;
     let now = now_iso();
@@ -715,12 +824,10 @@ pub fn save_model(input: ModelInput, existing_id: Option<&str>) -> Result<ModelC
         let current = model_by_id(&db, id)?.ok_or_else(|| "模型不存在".to_string())?;
         let mut next = normalize_model(merge_input(current, input), true, true)?;
         next.updated_at = now;
-        db.execute(
-            "UPDATE models SET name=?2, display_name=?4, provider=?5, api_format=?6, base_url=?7, api_key=?8, model_id=?9, context_window=?10, max_output_tokens=?11, supports_images=?12, supports_tools=?13, supports_thinking=?14, reasoning_effort=?15, custom_headers=?16, extra_body=?17, enabled=?18, sort_order=?19, updated_at=?21, use_full_url=?22, tooltip=?23, group_name=?24, custom_headers_enabled=?25, extra_body_enabled=?26, thinking_effort=?27, thinking_budget_tokens=?28 WHERE id=?1",
-            rusqlite::params_from_iter(insert_params(&next)),
-        )
-        .map_err(|e| e.to_string())?;
-        return model_by_id(&db, &next.id)?.ok_or_else(|| "模型不存在".to_string());
+        update_model_row(&db, &next)?;
+        let saved = model_by_id(&db, &next.id)?.ok_or_else(|| "模型不存在".to_string())?;
+        persist_db(&db)?;
+        return Ok(saved);
     }
 
     let max_sort: i64 = db
@@ -733,7 +840,9 @@ pub fn save_model(input: ModelInput, existing_id: Option<&str>) -> Result<ModelC
     }
     let seed = empty_model_seed(max_sort + 1, &now);
     let model = normalize_model(merge_input(seed, input), true, true)?;
-    insert_new_model(&db, model)
+    let created = insert_new_model(&db, model)?;
+    persist_db(&db)?;
+    Ok(created)
 }
 
 fn empty_model_seed(sort_order: i64, now: &str) -> ModelConfig {
@@ -747,8 +856,8 @@ fn empty_model_seed(sort_order: i64, now: &str) -> ModelConfig {
         base_url: String::new(),
         api_key: String::new(),
         model_id: String::new(),
-        context_window: 131072,
-        max_output_tokens: 8192,
+        context_window: 1048576,
+        max_output_tokens: 131072,
         supports_images: false,
         supports_tools: true,
         supports_thinking: false,
@@ -829,15 +938,101 @@ pub fn duplicate_model(id: &str) -> Result<ModelConfig, String> {
     clone.created_at = now.clone();
     clone.updated_at = now;
     let clone = normalize_model(clone, true, true)?;
-    insert_new_model(&db, clone)
+    let copy = insert_new_model(&db, clone)?;
+    persist_db(&db)?;
+    Ok(copy)
+}
+
+/// Import a batch of models atomically. `replace` clears existing models first;
+/// otherwise models matching the same model ID + base URL + protocol are updated
+/// in place and new models are appended.
+pub fn import_models(inputs: Vec<ModelInput>, replace: bool) -> Result<Vec<ModelConfig>, String> {
+    let mut db = conn()?;
+    let now = now_iso();
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    let mut saved = Vec::new();
+    if replace {
+        let mut prepared = Vec::new();
+        for (index, mut input) in inputs.into_iter().enumerate() {
+            input.sort_order = Some(index as i64);
+            let seed = empty_model_seed(index as i64, &now);
+            prepared.push(normalize_model(merge_input(seed, input), true, true)?);
+        }
+        tx.execute("DELETE FROM models", [])
+            .map_err(|e| e.to_string())?;
+        for model in prepared {
+            saved.push(insert_new_model(&tx, model)?);
+        }
+    } else {
+        let mut existing: Vec<ModelConfig> = {
+            let mut stmt = tx
+                .prepare(&format!("{} ORDER BY sort_order, created_at", MODEL_SELECT))
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], row_to_model)
+                .map_err(|e| e.to_string())?;
+            rows.collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?
+        };
+        let mut next_sort = existing
+            .iter()
+            .map(|m| m.sort_order)
+            .max()
+            .map(|v| v + 1)
+            .unwrap_or(0);
+        for input in inputs {
+            let provider = input.provider.clone().unwrap_or_default();
+            let format_raw = input
+                .api_format
+                .clone()
+                .filter(|f| !f.trim().is_empty())
+                .unwrap_or_else(|| default_format(&provider).to_string());
+            let format = normalize_api_format(&format_raw)?;
+            let base = normalize_base_url(input.base_url.as_deref().unwrap_or(""))?;
+            let model_id = input.model_id.as_deref().unwrap_or("").trim().to_string();
+            if let Some(pos) = existing.iter().position(|m| {
+                m.model_id == model_id && m.base_url == base && m.api_format == format
+            }) {
+                let mut next = normalize_model(merge_input(existing[pos].clone(), input), true, true)?;
+                next.updated_at = now.clone();
+                update_model_row(&tx, &next)?;
+                existing[pos] = next.clone();
+                saved.push(next);
+            } else {
+                let mut input = input;
+                input.sort_order = None;
+                let seed = empty_model_seed(next_sort, &now);
+                next_sort += 1;
+                let model = normalize_model(merge_input(seed, input), true, true)?;
+                let created = insert_new_model(&tx, model)?;
+                existing.push(created.clone());
+                saved.push(created);
+            }
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    if let Err(err) = persist_db(&db) {
+        return Err(err);
+    }
+    drop(db);
+    let all = list_models()?;
+    let ids: std::collections::HashSet<&str> = saved.iter().map(|m| m.id.as_str()).collect();
+    Ok(all
+        .into_iter()
+        .filter(|m| ids.contains(m.id.as_str()))
+        .collect())
 }
 
 pub fn delete_model(id: &str) -> Result<bool, String> {
     let db = conn()?;
-    Ok(db
+    let deleted = db
         .execute("DELETE FROM models WHERE id = ?1", [id])
         .map_err(|e| e.to_string())?
-        > 0)
+        > 0;
+    if deleted {
+        persist_db(&db)?;
+    }
+    Ok(deleted)
 }
 
 pub fn reorder_models(ids: &[String]) -> Result<(), String> {
@@ -857,7 +1052,8 @@ pub fn reorder_models(ids: &[String]) -> Result<(), String> {
             next += 1;
         }
     }
-    tx.commit().map_err(|e| e.to_string())
+    tx.commit().map_err(|e| e.to_string())?;
+    persist_db(&db)
 }
 
 pub fn count_calls() -> Result<i64, String> {
@@ -874,14 +1070,14 @@ pub fn clear_calls() -> Result<u64, String> {
         .execute("DELETE FROM calls", [])
         .map_err(|e| e.to_string())? as u64;
     db.execute_batch("VACUUM").map_err(|e| e.to_string())?;
-    let _ = db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
+    persist_db(&db)?;
     Ok(deleted)
 }
 
 pub fn record_call(call: &NewCall) -> Result<(), String> {
     let db = conn()?;
     db.execute(
-        "INSERT INTO calls (model_id, model_name, status, stream, ttft_ms, duration_ms, prompt_tokens, completion_tokens, error, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+        "INSERT INTO calls (model_id, model_name, status, stream, ttft_ms, duration_ms, prompt_tokens, completion_tokens, error, request_data, response_data, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
         params![
             call.model_id,
             call.model_name,
@@ -892,37 +1088,72 @@ pub fn record_call(call: &NewCall) -> Result<(), String> {
             call.prompt_tokens,
             call.completion_tokens,
             call.error,
+            call.request_data,
+            call.response_data,
             now_iso(),
         ],
     )
     .map_err(|e| e.to_string())?;
+    persist_db(&db)?;
     Ok(())
+}
+
+const CALL_COLUMNS: &str = "id, model_id, model_name, status, stream, ttft_ms, duration_ms, prompt_tokens, completion_tokens, error, created_at, CASE WHEN request_data IS NOT NULL OR response_data IS NOT NULL THEN 1 ELSE 0 END";
+const CALL_SELECT: &str = "SELECT id, model_id, model_name, status, stream, ttft_ms, duration_ms, prompt_tokens, completion_tokens, error, created_at, CASE WHEN request_data IS NOT NULL OR response_data IS NOT NULL THEN 1 ELSE 0 END FROM calls";
+
+fn row_to_call(row: &rusqlite::Row<'_>) -> rusqlite::Result<CallRecord> {
+    Ok(CallRecord {
+        id: row.get(0)?,
+        model_id: row.get(1)?,
+        model_name: row.get(2)?,
+        status: row.get(3)?,
+        stream: row.get::<_, i64>(4)? != 0,
+        ttft_ms: row.get(5)?,
+        duration_ms: row.get(6)?,
+        prompt_tokens: row.get(7)?,
+        completion_tokens: row.get(8)?,
+        error: row.get(9)?,
+        created_at: row.get(10)?,
+        has_detail: row.get::<_, i64>(11)? != 0,
+    })
 }
 
 pub fn list_calls(limit: usize) -> Result<Vec<CallRecord>, String> {
     let db = conn()?;
     let limit = limit.clamp(1, 500);
     let mut stmt = db
-        .prepare("SELECT id, model_id, model_name, status, stream, ttft_ms, duration_ms, prompt_tokens, completion_tokens, error, created_at FROM calls ORDER BY id DESC LIMIT ?1")
+        .prepare(&format!("{CALL_SELECT} ORDER BY id DESC LIMIT ?1"))
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map([limit as i64], |row| {
-            Ok(CallRecord {
-                id: row.get(0)?,
-                model_id: row.get(1)?,
-                model_name: row.get(2)?,
-                status: row.get(3)?,
-                stream: row.get::<_, i64>(4)? != 0,
-                ttft_ms: row.get(5)?,
-                duration_ms: row.get(6)?,
-                prompt_tokens: row.get(7)?,
-                completion_tokens: row.get(8)?,
-                error: row.get(9)?,
-                created_at: row.get(10)?,
-            })
-        })
+        .query_map([limit as i64], row_to_call)
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+fn parse_detail_value(raw: Option<String>) -> Option<Value> {
+    raw.and_then(|text| serde_json::from_str::<Value>(&text).ok().or(Some(Value::String(text))))
+}
+
+pub fn get_call_detail(id: i64) -> Result<Option<CallDetail>, String> {
+    let db = conn()?;
+    let row = db
+        .query_row(
+            &format!("SELECT {CALL_COLUMNS}, request_data, response_data FROM calls WHERE id = ?1"),
+            [id],
+            |row| {
+                let call = row_to_call(row)?;
+                let request_raw: Option<String> = row.get(12)?;
+                let response_raw: Option<String> = row.get(13)?;
+                Ok((call, request_raw, response_raw))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    Ok(row.map(|(call, request_raw, response_raw)| CallDetail {
+        call,
+        request_data: parse_detail_value(request_raw),
+        response_data: parse_detail_value(response_raw),
+    }))
 }
 
 pub fn get_integration(key: &str) -> Result<Option<String>, String> {
@@ -950,14 +1181,14 @@ pub fn set_integration(key: &str, value: Option<&str>) -> Result<(), String> {
         params![key, value],
     )
     .map_err(|e| e.to_string())?;
-    Ok(())
+    persist_db(&db)
 }
 
 pub fn remove_integration(key: &str) -> Result<(), String> {
     let db = conn()?;
     db.execute("DELETE FROM integration WHERE key = ?1", params![key])
         .map_err(|e| e.to_string())?;
-    Ok(())
+    persist_db(&db)
 }
 
 pub fn get_setting(key: &str) -> Result<Option<String>, String> {
@@ -976,12 +1207,28 @@ pub fn set_setting(key: &str, value: &str) -> Result<(), String> {
         params![key, value],
     )
     .map_err(|e| e.to_string())?;
-    Ok(())
+    persist_db(&db)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn defaults_use_one_million_context_and_128k_output() {
+        let seeded = empty_model_seed(0, "2026-01-01T00:00:00Z");
+        assert_eq!(seeded.context_window, 1048576);
+        assert_eq!(seeded.max_output_tokens, 131072);
+        let temp = ModelInput {
+            base_url: Some("http://127.0.0.1:11434".into()),
+            model_id: Some("test-model".into()),
+            ..Default::default()
+        }
+        .into_temp_model(false)
+        .unwrap();
+        assert_eq!(temp.context_window, 1048576);
+        assert_eq!(temp.max_output_tokens, 131072);
+    }
 
     #[test]
     fn migrates_legacy_models_table_in_place() {

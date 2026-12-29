@@ -35,7 +35,9 @@ let orderSaveInFlight = false;
 let pendingOrderIds = null;
 let editingHasKey = false;
 let editingMaskedKey = '';
-let desktopSettings = { silentStart: false, closeAction: 'ask' };
+let desktopSettings = { silentStart: false, closeAction: 'ask', detailMode: false };
+let autoStartStatus = { supported: false, enabled: false, path: '' };
+let callDetail = null;
 let hostBusy = null;
 
 /* ---------- API ---------- */
@@ -168,7 +170,7 @@ function renderCalls() {
   $('calls-body').innerHTML = items
     .map((c) => {
       const ok = isOk(c);
-      return `<tr>
+      return `<tr class="call-row" data-call-id="${c.id}">
         <td>${esc(new Date(c.createdAt).toLocaleString('zh-CN', { hour12: false }))}</td>
         <td title="${esc(c.modelId || '')}">${esc(c.modelName || c.modelId || '-')}</td>
         <td><span class="status-cell ${ok ? 'ok' : 'err'}"><span class="status-dot"></span>${ok ? '成功' : '异常'} <span class="dim">${c.status}</span></span></td>
@@ -176,6 +178,7 @@ function renderCalls() {
         <td>${c.ttftMs != null ? `${fmtNum.format(c.ttftMs)} ms` : '<span class="dim">—</span>'}</td>
         <td>${c.durationMs != null ? `${fmtNum.format(c.durationMs)} ms` : '<span class="dim">—</span>'}</td>
         <td class="${c.error ? 'cell-error' : 'dim'}" title="${esc(c.error || '')}">${esc(c.error || '—')}</td>
+        <td><button type="button" class="link-btn" data-call-detail="${c.id}" title="${c.hasDetail ? '查看输入与输出数据' : '查看调用信息'}">查看</button></td>
       </tr>`;
     })
     .join('');
@@ -183,6 +186,65 @@ function renderCalls() {
   document.querySelectorAll('.th-btn').forEach((b) => {
     if (b.dataset.sort === key) b.closest('th').setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
   });
+}
+
+function detailText(value) {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value, null, 2);
+}
+
+function renderCallDetail(call) {
+  callDetail = call;
+  $('call-modal-sub').textContent = `#${call.id} · ${new Date(call.createdAt).toLocaleString('zh-CN', { hour12: false })}`;
+  const ok = isOk(call);
+  const items = [
+    ['模型', esc(call.modelName || call.modelId || '-') + (call.modelId && call.modelName ? `<span class="dim"> · ${esc(call.modelId)}</span>` : '')],
+    ['状态', `${call.status} · ${ok ? '成功' : '异常'}`, ok ? 'ok' : 'err'],
+    ['模式', call.stream ? 'SSE 流式' : 'JSON 非流式'],
+    ['首字延迟', call.ttftMs != null ? `${fmtNum.format(call.ttftMs)} ms` : '—'],
+    ['总耗时', call.durationMs != null ? `${fmtNum.format(call.durationMs)} ms` : '—'],
+    ['Token', `提示 ${fmtNum.format(call.promptTokens || 0)} · 补全 ${fmtNum.format(call.completionTokens || 0)}`],
+  ];
+  if (call.error) items.push(['错误', `<span class="call-summary-value err">${esc(call.error)}</span>`]);
+  const reqText = detailText(call.requestData);
+  const resText = detailText(call.responseData);
+  const summaryHtml = items
+    .map(([label, value, tone]) => {
+      const valueHtml = label === '错误' ? value : `<span class="call-summary-value ${tone || ''}">${value}</span>`;
+      return `<div class="call-summary-item"><span class="call-summary-label">${esc(label)}</span>${valueHtml}</div>`;
+    })
+    .join('');
+  const block = (key, title, text, hint) => `<section class="detail-block">
+    <div class="detail-block-head">
+      <h3 class="detail-block-title">${title}</h3>
+      ${text ? `<button type="button" class="btn small subtle" data-copy-detail="${key}">复制</button>` : ''}
+    </div>
+    ${text ? `<pre class="detail-pre">${esc(text)}</pre>` : `<p class="detail-hint">${hint}</p>`}
+  </section>`;
+  $('call-detail-body').innerHTML = `
+    <div class="call-summary">${summaryHtml}</div>
+    ${block('request', '输入数据', reqText, '该记录未保存输入数据。在系统设置开启「详细模式」后发起的调用会记录输入与输出。')}
+    ${block('response', '输出数据', resText, '该记录未保存输出数据。在系统设置开启「详细模式」后发起的调用会记录输入与输出。')}
+  `;
+}
+
+async function openCallDetail(id) {
+  try {
+    const { call } = await api(`/api/calls/${encodeURIComponent(id)}`);
+    renderCallDetail(call);
+    $('call-modal').classList.remove('hidden');
+    lastFocus = document.activeElement;
+    $('call-modal-close').focus();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function closeCallDetail() {
+  $('call-modal').classList.add('hidden');
+  callDetail = null;
+  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
 
 /* ---------- Hosts ---------- */
@@ -286,7 +348,9 @@ function renderSystem() {
   setPath('sys-settings', ide.settingsPath || '—');
   setPath('sys-db', ide.stateDbPath || '—');
   const size = formatBytes(status.dbSizeBytes);
-  $('sys-db-size').textContent = size ? `SQLite · ${size}` : 'SQLite';
+  const encryptedLabel = status.dbEncrypted === false ? 'SQLite' : 'SQLite · ChaCha20-Poly1305 加密';
+  $('sys-db-size').textContent = size ? `${encryptedLabel} · ${size}` : encryptedLabel;
+  setPath('sys-key-path', `密钥文件：${dataDir}/byok.key（仅当前用户可读）`);
   const models = Number(status.modelCount) || 0;
   const enabled = Number(status.enabledModelCount) || 0;
   const calls = Number(status.callCount) || 0;
@@ -305,6 +369,23 @@ function renderSystem() {
   if (status.desktop && typeof status.desktop === 'object') {
     desktopSettings = { ...desktopSettings, ...status.desktop };
   }
+  if (status.autoStart && typeof status.autoStart === 'object') {
+    autoStartStatus = { ...autoStartStatus, ...status.autoStart };
+  }
+  const autoStartInput = $('set-auto-start');
+  autoStartInput.checked = !!autoStartStatus.enabled;
+  autoStartInput.disabled = !autoStartStatus.supported;
+  $('set-auto-start-text').textContent = !autoStartStatus.supported
+    ? '不支持'
+    : autoStartStatus.enabled ? '开启' : '关闭';
+  $('set-auto-start-path').textContent = autoStartStatus.supported
+    ? autoStartStatus.path ? `启动项：${autoStartStatus.path}` : ''
+    : '当前平台暂不支持开机自启';
+
+  const detail = !!desktopSettings.detailMode;
+  $('set-detail-mode').checked = detail;
+  $('set-detail-mode-text').textContent = detail ? '开启' : '关闭';
+
   const isWindows = status.platform === 'windows' || status.platform === 'win32';
   $('set-desktop-section').classList.toggle('hidden', !isWindows);
   if (isWindows) {
@@ -324,6 +405,79 @@ async function saveDesktopSettings(patch, okMessage) {
     toast(okMessage);
   } catch (err) {
     renderSystem();
+    toast(err.message, true);
+  }
+}
+
+function configExportFilename() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `antigravity-byok-config-${stamp}.json`;
+}
+
+async function exportConfig() {
+  const btn = $('btn-export-config');
+  btn.disabled = true;
+  try {
+    const data = await api('/api/config/export');
+    const filename = configExportFilename();
+    const content = `${JSON.stringify(data, null, 2)}\n`;
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (invoke) {
+      const path = await invoke('desktop_save_export', { filename, content });
+      toast(`配置已导出到：${path}`);
+    } else {
+      const blob = new Blob([content], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('配置已导出');
+    }
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function importConfigText(text) {
+  let config;
+  try {
+    config = JSON.parse(text);
+  } catch {
+    toast('配置文件不是有效的 JSON', true);
+    return;
+  }
+  if (!config || config.format !== 'antigravity-byok-config') {
+    toast('配置文件格式无效', true);
+    return;
+  }
+  const count = Array.isArray(config.models) ? config.models.length : 0;
+  const mode = $('set-import-mode').value === 'replace' ? 'replace' : 'merge';
+  const existing = models.length;
+  const desc = mode === 'replace'
+    ? `将清空当前 ${existing} 个模型后导入 ${count} 个模型，并覆盖系统设置；调用记录不会被删除。`
+    : `将导入 ${count} 个模型并合并到当前配置（模型 ID、服务地址与协议相同的模型会更新），同时应用系统设置；调用记录不会被删除。`;
+  const confirmed = await openConfirm({
+    title: '导入配置？',
+    desc,
+    okLabel: '导入',
+    danger: mode === 'replace',
+  });
+  if (!confirmed) return;
+  try {
+    const res = await api('/api/config/import', { method: 'POST', body: { config, mode } });
+    await Promise.all([loadStatus(), loadModels(), loadCalls()]);
+    setView(view);
+    toast(`已导入 ${fmtNum.format(Number(res.result?.imported) || 0)} 个模型`);
+  } catch (err) {
     toast(err.message, true);
   }
 }
@@ -755,6 +909,39 @@ function presetEndpoint(preset, format) {
   return preset.endpoints[format] || null;
 }
 
+function normalizePresetUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    let path = url.pathname.replace(/\/+$/, '');
+    path = path.replace(/\/models\/[^/]+:(?:stream)?generateContent$/i, '');
+    path = path.replace(/:?(?:stream)?generateContent$/i, '');
+    path = path.replace(/\/(chat\/completions|completions|responses|messages|models)$/i, '');
+    path = path.replace(/\/v\d+(?:beta|alpha)?$/i, '');
+    path = path.replace(/\/+$/, '');
+    return `${url.protocol}//${url.host}${path}`.toLowerCase();
+  } catch {
+    return raw.replace(/\/+$/, '').replace(/\/v\d+(?:beta|alpha)?$/i, '').toLowerCase();
+  }
+}
+
+function findPresetForModel(model) {
+  if (!model) return null;
+  const target = normalizePresetUrl(model.baseUrl);
+  if (!target) return null;
+  const format = model.apiFormat || 'chat';
+  let fallback = null;
+  for (const preset of presets) {
+    for (const [endpointFormat, endpoint] of Object.entries(preset.endpoints || {})) {
+      if (normalizePresetUrl(endpoint?.baseUrl) !== target) continue;
+      if (endpointFormat === format) return preset;
+      fallback = fallback || preset;
+    }
+  }
+  return fallback;
+}
+
 function renderPresetOptions() {
   const sel = $('f-preset');
   if (!sel) return;
@@ -885,7 +1072,7 @@ function applyEndpoint(endpoint) {
 function guessThinking(format, preset, modelId) {
   if (format === 'messages') return true;
   if (preset?.id === 'anthropic') return true;
-  return /(reason|think|r1|o[134]|gpt-5|claude|k3|glm-5|minimax-m3)/i.test(modelId || '');
+  return /(reason|think|r1|o[134]|gpt-[5-9]|claude|k[23]|kimi|glm-5|minimax-m[3-9]|deepseek-(v4|flash)|gemini)/i.test(modelId || '');
 }
 
 function applyPresetModel(entry, forceName = false) {
@@ -897,7 +1084,7 @@ function applyPresetModel(entry, forceName = false) {
     $('f-displayName').value = entry.displayName || entry.modelId;
   }
   if (entry.contextWindow) $('f-contextWindow').value = formatTokenCount(entry.contextWindow);
-  if (entry.maxOutputTokens) $('f-maxOutputTokens').value = entry.maxOutputTokens;
+  if (entry.maxOutputTokens) $('f-maxOutputTokens').value = formatTokenCount(entry.maxOutputTokens);
   updateUrlPreview();
 }
 
@@ -914,8 +1101,8 @@ function resetCustomFields() {
   $('f-modelId').value = '';
   $('f-baseUrl').value = '';
   $('f-useFullUrl').checked = false;
-  $('f-contextWindow').value = '128K';
-  $('f-maxOutputTokens').value = 8192;
+  $('f-contextWindow').value = '1M';
+  $('f-maxOutputTokens').value = '128K';
   $('f-reasoningEffort').value = '';
   $('f-thinkingEffort').value = '';
   $('f-thinkingBudget').value = 0;
@@ -977,7 +1164,7 @@ function applyDiscoveredModel(id) {
   if (entry) {
     if (!oldName || oldName === oldModel) $('f-displayName').value = entry.displayName || id;
     if (entry.contextWindow) $('f-contextWindow').value = formatTokenCount(entry.contextWindow);
-    if (entry.maxOutputTokens) $('f-maxOutputTokens').value = entry.maxOutputTokens;
+    if (entry.maxOutputTokens) $('f-maxOutputTokens').value = formatTokenCount(entry.maxOutputTokens);
     if (preset?.models?.some((m) => m.modelId === id)) $('f-presetModel').value = id;
   } else {
     if (!oldName || oldName === oldModel) $('f-displayName').value = id;
@@ -1018,9 +1205,7 @@ function openModal(model = null) {
   $('btn-test-form').disabled = false;
 
   const format = model?.apiFormat || 'chat';
-  const presetMatch = model
-    ? presets.find((p) => p.endpoints?.[format]?.baseUrl === model.baseUrl)
-    : null;
+  const presetMatch = findPresetForModel(model);
   selectedPreset = presetMatch ? presetMatch.id : 'custom';
   renderPresetOptions();
   renderPresetModels(model?.modelId || '');
@@ -1028,7 +1213,10 @@ function openModal(model = null) {
   $('f-displayName').value = model?.displayName || '';
   $('f-modelId').value = model?.modelId || '';
   $('f-apiFormat').value = format;
-  $('f-provider').value = model?.provider || providerForFormat(format);
+  const providerOptions = ['openai', 'anthropic', 'gemini', 'custom'];
+  $('f-provider').value = providerOptions.includes(model?.provider)
+    ? model.provider
+    : providerForFormat(format);
   $('f-baseUrl').value = model?.baseUrl || '';
   $('f-useFullUrl').checked = !!model?.useFullUrl;
   $('f-apiKey').value = '';
@@ -1037,8 +1225,8 @@ function openModal(model = null) {
   $('f-apiKey').placeholder = editingHasKey ? `已保存 ${editingMaskedKey}，留空保持不变` : 'sk-...';
   $('f-groupName').value = model?.groupName || '';
   $('f-tooltip').value = model?.tooltip || '';
-  $('f-contextWindow').value = formatTokenCount(model?.contextWindow ?? 131072);
-  $('f-maxOutputTokens').value = model?.maxOutputTokens ?? 8192;
+  $('f-contextWindow').value = formatTokenCount(model?.contextWindow ?? 1048576);
+  $('f-maxOutputTokens').value = formatTokenCount(model?.maxOutputTokens ?? 131072);
   $('f-supportsTools').checked = model?.supportsTools ?? true;
   $('f-supportsImages').checked = model?.supportsImages ?? false;
   $('f-supportsThinking').checked = model?.supportsThinking ?? false;
@@ -1200,7 +1388,9 @@ function readForm(requireModel = true) {
   const contextRaw = $('f-contextWindow').value.trim();
   const contextWindow = parseTokenCount(contextRaw);
   if (contextWindow === null) markInvalid('f-contextWindow', '上下文需为数字或带 K / M 的大小（如 256K、1M）');
-  const maxOutputTokens = intField('f-maxOutputTokens', '最大输出 Token', 1);
+  const maxOutputRaw = $('f-maxOutputTokens').value.trim();
+  const maxOutputTokens = parseTokenCount(maxOutputRaw);
+  if (maxOutputTokens === null) markInvalid('f-maxOutputTokens', '最大输出需为数字或带 K / M 的大小（如 8K、128K、1M）');
   const isMessages = format === 'messages';
   let thinkingBudgetTokens = 0;
   if (isMessages) {
@@ -1400,6 +1590,78 @@ $('host-restore').addEventListener('click', async () => {
     toast(`${h.label} 已还原`);
   } catch (err) {
     toast(err.message, true);
+  }
+});
+
+/* Startup, detailed mode and configuration backup */
+$('set-auto-start').addEventListener('change', async (e) => {
+  const enabled = e.target.checked;
+  e.target.disabled = true;
+  try {
+    const saved = await api('/api/desktop/autostart', { method: 'PUT', body: { enabled } });
+    autoStartStatus = { ...autoStartStatus, ...saved };
+    if (status) status.autoStart = autoStartStatus;
+    toast(enabled ? '已开启开机自启' : '已关闭开机自启');
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    renderSystem();
+  }
+});
+$('set-detail-mode').addEventListener('change', (e) => {
+  const checked = e.target.checked;
+  saveDesktopSettings(
+    { detailMode: checked },
+    checked ? '已开启详细模式，后续调用将记录输入与输出' : '已关闭详细模式',
+  );
+});
+$('btn-export-config').addEventListener('click', exportConfig);
+$('btn-import-config').addEventListener('click', () => {
+  const input = $('import-config-file');
+  input.value = '';
+  input.click();
+});
+$('import-config-file').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    await importConfigText(text);
+  } catch (err) {
+    toast(err.message || String(err), true);
+  } finally {
+    e.target.value = '';
+  }
+});
+
+/* Call detail modal */
+$('calls-body').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-call-detail]');
+  if (btn) {
+    e.stopPropagation();
+    openCallDetail(Number(btn.dataset.callDetail));
+    return;
+  }
+  const row = e.target.closest('.call-row[data-call-id]');
+  if (row) openCallDetail(Number(row.dataset.callId));
+});
+$('call-modal-close').addEventListener('click', closeCallDetail);
+$('call-modal-done').addEventListener('click', closeCallDetail);
+$('call-modal').addEventListener('mousedown', (e) => {
+  if (e.target.classList.contains('mask')) closeCallDetail();
+});
+$('call-detail-body').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-copy-detail]');
+  if (!btn || !callDetail) return;
+  const text = btn.dataset.copyDetail === 'request'
+    ? detailText(callDetail.requestData)
+    : detailText(callDetail.responseData);
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制到剪贴板');
+  } catch {
+    toast('复制失败，请手动选择文本', true);
   }
 });
 
@@ -1842,17 +2104,21 @@ document.addEventListener('keydown', (e) => {
   const closeDialogOpen = !$('close-dialog').classList.contains('hidden');
   const confirmOpen = !$('confirm').classList.contains('hidden');
   const modalOpen = !$('modal').classList.contains('hidden');
+  const callModalOpen = !$('call-modal').classList.contains('hidden');
   if (e.key === 'Escape') {
     if (closeDialogOpen) { hideCloseDialog(); return; }
     if (confirmOpen) { closeConfirm(false); return; }
+    if (callModalOpen) { closeCallDetail(); return; }
     if (modalOpen) { closeModal(); return; }
   }
-  if (e.key === 'Tab' && (closeDialogOpen || confirmOpen || modalOpen)) {
+  if (e.key === 'Tab' && (closeDialogOpen || confirmOpen || modalOpen || callModalOpen)) {
     const root = closeDialogOpen
       ? $('close-dialog').querySelector('.alert')
       : confirmOpen
         ? $('confirm').querySelector('.alert')
-        : $('modal').querySelector('.sheet');
+        : callModalOpen
+          ? $('call-modal').querySelector('.sheet')
+          : $('modal').querySelector('.sheet');
     const focusables = [...root.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])')]
       .filter((el) => !el.disabled && el.offsetParent !== null);
     if (!focusables.length) return;

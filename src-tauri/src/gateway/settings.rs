@@ -22,6 +22,8 @@ pub struct DesktopSettings {
     /// 启动后不显示主窗口，直接驻留系统托盘。
     pub silent_start: bool,
     pub close_action: CloseAction,
+    /// 详细模式：记录每次调用的输入与输出数据，供调用详情查看。
+    pub detail_mode: bool,
 }
 
 impl Default for DesktopSettings {
@@ -29,6 +31,7 @@ impl Default for DesktopSettings {
         Self {
             silent_start: false,
             close_action: CloseAction::Ask,
+            detail_mode: false,
         }
     }
 }
@@ -38,6 +41,7 @@ impl Default for DesktopSettings {
 pub struct DesktopSettingsPatch {
     pub silent_start: Option<bool>,
     pub close_action: Option<CloseAction>,
+    pub detail_mode: Option<bool>,
 }
 
 /// 读取桌面端设置；数据库读取失败或内容损坏时回退到默认值，避免影响启动。
@@ -62,8 +66,15 @@ pub fn update_desktop_settings(patch: DesktopSettingsPatch) -> Result<DesktopSet
     if let Some(close_action) = patch.close_action {
         settings.close_action = close_action;
     }
+    if let Some(detail_mode) = patch.detail_mode {
+        settings.detail_mode = detail_mode;
+    }
     save_desktop_settings(&settings)?;
     Ok(settings)
+}
+
+pub fn detail_mode_enabled() -> bool {
+    load_desktop_settings().detail_mode
 }
 
 #[cfg(test)]
@@ -83,11 +94,14 @@ mod tests {
 
     #[test]
     fn desktop_settings_use_camel_case_with_defaults() {
-        let parsed: DesktopSettings = serde_json::from_str(r#"{"silentStart":true}"#).unwrap();
+        let parsed: DesktopSettings =
+            serde_json::from_str(r#"{"silentStart":true,"detailMode":true}"#).unwrap();
         assert!(parsed.silent_start);
+        assert!(parsed.detail_mode);
         assert_eq!(parsed.close_action, CloseAction::Ask);
         let serialized = serde_json::to_value(DesktopSettings::default()).unwrap();
         assert_eq!(serialized["silentStart"], false);
         assert_eq!(serialized["closeAction"], "ask");
+        assert_eq!(serialized["detailMode"], false);
     }
 }

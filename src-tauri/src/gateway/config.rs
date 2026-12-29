@@ -19,6 +19,10 @@ pub fn db_path() -> PathBuf {
     data_dir().join("byok.db")
 }
 
+pub fn key_path() -> PathBuf {
+    data_dir().join("byok.key")
+}
+
 pub fn cert_dir() -> PathBuf {
     data_dir().join("cert")
 }

@@ -350,10 +350,10 @@ pub fn presets() -> Value {
                 "messages": anthropic_endpoint("https://api.deepseek.com/anthropic")
             },
             "models": [
-                entry("deepseek-v4-pro", "DeepSeek V4 Pro", 1000000, 65536),
-                entry("deepseek-v4-flash", "DeepSeek V4 Flash", 1000000, 32768),
-                entry("deepseek-chat", "DeepSeek Chat", 131072, 8192),
-                entry("deepseek-reasoner", "DeepSeek Reasoner", 131072, 32768)
+                entry("deepseek-flash", "DeepSeek V4.1 Flash", 1048576, 393216),
+                entry("deepseek-v4-pro", "DeepSeek V4 Pro", 1048576, 393216),
+                entry("deepseek-v4-flash", "DeepSeek V4 Flash", 1048576, 393216),
+                entry("deepseek-v4-flash-vision-exp", "DeepSeek V4 Flash Vision Exp", 1048576, 393216)
             ]
         },
         {
@@ -367,8 +367,10 @@ pub fn presets() -> Value {
                 "messages": anthropic_endpoint("https://api.kimi.com/coding")
             },
             "models": [
-                entry("k3", "Kimi K3", 1048576, 65536),
-                entry("kimi-for-coding", "K2.7 Coding", 262144, 32768)
+                entry("k3.2-flash", "Kimi K3.2 Flash", 1048576, 1048576),
+                entry("k3.1-pro", "Kimi K3.1 Pro", 1048576, 1048576),
+                entry("k3.1-pro-highspeed", "Kimi K3.1 Pro Highspeed", 1048576, 1048576),
+                entry("kimi-for-coding", "Kimi K2.8 Coding", 1048576, 32768)
             ]
         },
         {
@@ -382,9 +384,9 @@ pub fn presets() -> Value {
                 "messages": anthropic_endpoint("https://open.bigmodel.cn/api/anthropic")
             },
             "models": [
-                entry("glm-5.3", "GLM 5.3", 1000000, 65536),
-                entry("glm-5.2", "GLM 5.2", 200000, 32768),
-                entry("glm-4.7", "GLM 4.7", 200000, 32768)
+                entry("glm-5.4", "GLM-5.4", 1000000, 131072),
+                entry("glm-5.3", "GLM-5.3", 1000000, 131072),
+                entry("glm-5.3-flash", "GLM-5.3-Flash", 1000000, 131072)
             ]
         },
         {
@@ -398,7 +400,12 @@ pub fn presets() -> Value {
                 "messages": anthropic_endpoint("https://ark.cn-beijing.volces.com/api/coding")
             },
             "models": [
-                entry("ark-code-latest", "Ark Code Latest", 256000, 32768)
+                entry("ark-code-latest", "Ark Code Latest", 256000, 32768),
+                entry("doubao-seed-2.2-turbo", "Seed 2.2 Turbo", 1048576, 262144),
+                entry("doubao-seed-evolving", "Seed Evolving", 1048576, 262144),
+                entry("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", 1048576, 393216),
+                entry("kimi-k3.2-flash", "Kimi K3.2 Flash", 1048576, 1048576),
+                entry("glm-5.4", "GLM-5.4", 1048576, 131072)
             ]
         },
         {
@@ -412,8 +419,9 @@ pub fn presets() -> Value {
                 "messages": anthropic_endpoint("https://api.minimaxi.com/anthropic")
             },
             "models": [
-                entry("MiniMax-M3", "MiniMax M3", 1000000, 65536),
-                entry("MiniMax-M2.7", "MiniMax M2.7", 205000, 32768)
+                entry("MiniMax-M4", "MiniMax M4", 1000000, 262144),
+                entry("MiniMax-M4-Highspeed", "MiniMax M4 Highspeed", 1000000, 262144),
+                entry("MiniMax-M3.1-Flash", "MiniMax M3.1 Flash", 1000000, 524288)
             ]
         },
         {
@@ -426,8 +434,10 @@ pub fn presets() -> Value {
                 "responses": endpoint("https://api.openai.com", false)
             },
             "models": [
-                entry("gpt-4.1", "GPT-4.1", 1047576, 32768),
-                entry("gpt-4o", "GPT-4o", 128000, 16384)
+                entry("gpt-6.3-astra", "GPT-6.3 Astra", 1050000, 128000),
+                entry("gpt-6.2-sol", "GPT-6.2 Sol", 1050000, 128000),
+                entry("gpt-6.2-astra", "GPT-6.2 Astra", 1050000, 128000),
+                entry("gpt-6.1-terra", "GPT-6.1 Terra", 1050000, 128000)
             ]
         },
         {
@@ -439,8 +449,10 @@ pub fn presets() -> Value {
                 "messages": anthropic_endpoint("https://api.anthropic.com")
             },
             "models": [
-                entry("claude-sonnet-4-20250514", "Claude Sonnet 4", 200000, 16384),
-                entry("claude-3-5-haiku-latest", "Claude 3.5 Haiku", 200000, 8192)
+                entry("claude-opus-5-6", "Claude Opus 5.6", 1000000, 128000),
+                entry("claude-sonnet-5-6", "Claude Sonnet 5.6", 1000000, 128000),
+                entry("claude-fable-5-2", "Claude Fable 5.2", 1000000, 128000),
+                entry("claude-haiku-5-5", "Claude Haiku 5.5", 1000000, 128000)
             ]
         },
         {
@@ -452,8 +464,10 @@ pub fn presets() -> Value {
                 "generateContent": endpoint("https://generativelanguage.googleapis.com", false)
             },
             "models": [
-                entry("gemini-2.5-pro", "Gemini 2.5 Pro", 1048576, 65536),
-                entry("gemini-2.5-flash", "Gemini 2.5 Flash", 1048576, 65536)
+                entry("gemini-helium", "Gemini Helium", 1048576, 65536),
+                entry("gemini-4-neon", "Gemini 4 Neon", 1048576, 65536),
+                entry("gemini-4-hydrogen", "Gemini 4 Hydrogen", 1048576, 65536),
+                entry("gemini-4-carbon", "Gemini 4 Carbon", 1048576, 65536)
             ]
         },
         {
@@ -466,9 +480,11 @@ pub fn presets() -> Value {
                 "responses": endpoint("https://openrouter.ai/api", false)
             },
             "models": [
-                entry("anthropic/claude-sonnet-4", "Claude Sonnet 4", 200000, 16384),
-                entry("openai/gpt-4o", "GPT-4o", 128000, 16384),
-                entry("google/gemini-2.5-pro", "Gemini 2.5 Pro", 1048576, 65536)
+                entry("anthropic/claude-opus-5.6", "Claude Opus 5.6", 1000000, 128000),
+                entry("openai/gpt-6.3-astra", "GPT-6.3 Astra", 1050000, 128000),
+                entry("google/gemini-helium", "Gemini Helium", 1048576, 65536),
+                entry("moonshotai/kimi-k3.2-flash", "Kimi K3.2 Flash", 1048576, 1048576),
+                entry("z-ai/glm-5.4", "GLM-5.4", 1048576, 131072)
             ]
         },
         {
@@ -481,8 +497,9 @@ pub fn presets() -> Value {
                 "responses": endpoint("http://127.0.0.1:11434", false)
             },
             "models": [
-                entry("qwen2.5-coder:7b", "Qwen2.5 Coder 7B", 32768, 8192),
-                entry("llama3.1:8b", "Llama 3.1 8B", 131072, 8192)
+                entry("qwen4:latest", "Qwen 4", 1048576, 32768),
+                entry("qwen3.8:latest", "Qwen3.8 27B", 262144, 32768),
+                entry("gemma4:latest", "Gemma 4", 131072, 16384)
             ]
         }
     ])

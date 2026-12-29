@@ -107,6 +107,54 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     let _ = (window, event);
 }
 
+/// 将配置导出内容保存到用户「下载」目录（Tauri 桌面版没有浏览器下载条）。
+#[tauri::command]
+pub fn desktop_save_export(
+    app: tauri::AppHandle,
+    filename: String,
+    content: String,
+) -> Result<String, String> {
+    let base = std::path::Path::new(&filename)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("antigravity-byok-config.json");
+    let safe: String = base
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'))
+        .collect();
+    let safe = if safe.is_empty() {
+        "antigravity-byok-config.json".to_string()
+    } else {
+        safe
+    };
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .map_err(|e| format!("无法定位下载目录：{e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建下载目录失败：{e}"))?;
+    let mut target = dir.join(&safe);
+    if target.exists() {
+        let stem = std::path::Path::new(&safe)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("antigravity-byok-config");
+        let ext = std::path::Path::new(&safe)
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("json");
+        for index in 1..1000 {
+            let candidate = dir.join(format!("{stem}-{index}.{ext}"));
+            if !candidate.exists() {
+                target = candidate;
+                break;
+            }
+        }
+    }
+    std::fs::write(&target, content).map_err(|e| format!("保存配置文件失败：{e}"))?;
+    Ok(target.to_string_lossy().to_string())
+}
+
 /// 前端关闭选择框的回调：`action` 为 `tray` 或 `exit`；`remember` 为真时
 /// 将本次选择保存为后续关闭按钮的默认行为。
 #[tauri::command]

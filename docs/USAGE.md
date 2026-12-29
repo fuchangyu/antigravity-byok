@@ -32,12 +32,24 @@ npm run gateway      # 仅启动网关（Rust 二进制），浏览器访问 htt
 - **API Key 保护**：`GET /api/models` 与 `GET /api/models/{id}` 只返回形如 `••••abcd` 的掩码和 `hasApiKey`；编辑保存时 Key 留空保持原值；`复制` 在后端复制密钥，不经过前端；对已有模型做「测试连接」「获取模型」时若 Key 留空，后端会临时复用已保存的 Key。
 - **批量测试**：列表内「全部测试」以最多 3 个并发探测所有模型，内联显示生成速度或「失败」；「取消测试」会中止未完成的请求并保留已完成结果。
 - **Antigravity 模型列表**：`/v1internal:fetchAvailableModels` 会把所有已启用模型放进 `Recommended` 排序的第一组（Antigravity 选择器只读取该分组，且按 `label` 索引模型）；若多个模型的显示名称相同，目录输出会自动为后续模型追加 ` (2)`、` (3)` 后缀，避免同名覆盖导致只显示一个模型。控制台列表仍保留你填写的原始显示名称。
-- **调用记录**：每次调用写入 SQLite `calls` 表；可在「系统设置 → 数据与存储 → 调用缓存」清理（或 `POST /api/cache/clear`），只删除调用记录并压缩数据库。
+- **调用记录**：每次调用写入 SQLite `calls` 表；可在「系统设置 → 数据与存储 → 调用缓存」清理（或 `POST /api/cache/clear`），只删除调用记录并压缩数据库。默认不保存请求与响应内容；在「系统设置 → 调用记录 → 详细模式」开启后，会额外记录每次调用的输入与输出（单字段上限 512 KB，随数据库加密保存），在「调用详细」中点击任意记录或「查看」即可查看详情；接口为 `GET /api/calls/{id}`。
+- **默认值与单位**：上下文与最大输出支持 `K` / `M` 单位（按 1024 / 1048576 换算），新建自定义模型默认上下文 `1M`、最大输出 `128K`。
+- **配置导入导出**：`GET /api/config/export` 导出包含模型（含 API Key）与系统设置的 JSON；`POST /api/config/import`（`{ "config": {...}, "mode": "merge" | "replace" }`）导入恢复。合并模式按「模型 ID + 服务地址 + 协议」更新已有模型，覆盖模式先清空现有模型；调用记录不受影响。导出文件包含 API Key 明文，请妥善保管。
+
+## 本地数据加密
+
+- `byok.db` 以 ChaCha20-Poly1305 整库加密保存，运行期间数据库只在内存中；每次写入都会重新加密并原子写盘。
+- 首次启动自动生成唯一的 256 位随机密钥并保存为数据目录下的 `byok.key`，Unix 系统上 `byok.key` 与 `byok.db` 权限均为 `0600`。旧版明文数据库首次启动会自动迁移为加密格式；若密钥文件丢失，不会静默覆盖已有加密数据。
+- 导出配置备份前请确认存放位置安全，因为导出文件按设计包含明文 API Key。
+
+## 开机自启
+
+「系统设置 → 启动 → 开机自启」可在 macOS 写入 `~/Library/LaunchAgents/com.antigravity.byok.plist`，Windows 写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，Linux 写入 `~/.config/autostart/antigravity-byok.desktop`。接口为 `GET/PUT /api/desktop/autostart`（`{ "enabled": bool }`）。Windows 下自启参数带 `--silent`，开机后驻留系统托盘。
 
 ## Windows 托盘与静默启动
 
 Windows 桌面版启动后会创建系统托盘图标（左键单击或右键菜单「打开主界面」显示窗口，右键「退出 antigravity-byok」停止网关并退出应用）：
 
-- 点击窗口关闭按钮时的默认行为是弹出选择框：**最小化到系统托盘**（隐藏窗口，网关继续运行）、**直接关闭**（停止网关并退出）或弹窗内取消；勾选「记住我的选择，下次不再询问」后会把选择写入 `~/.antigravity-byok/byok.db` 的 `settings` 表，后续可在「系统设置 → 启动与系统托盘」重新改为「每次询问 / 最小化到系统托盘 / 直接关闭应用」。
-- 「系统设置 → 启动与系统托盘 → 静默启动」开启后，正常启动应用时不会显示主窗口，而是直接驻留系统托盘；也可在命令行追加 `--silent`（例如 `antigravity-byok.exe --silent`）临时静默启动。设置读写通过本机接口 `GET/PUT /api/desktop/settings`（`{ "silentStart": bool, "closeAction": "ask"|"tray"|"exit" }`）完成。
+- 点击窗口关闭按钮时的默认行为是弹出选择框：**最小化到系统托盘**（隐藏窗口，网关继续运行）、**直接关闭**（停止网关并退出）或弹窗内取消；勾选「记住我的选择，下次不再询问」后会把选择写入 `~/.antigravity-byok/byok.db` 的 `settings` 表，后续可在「系统设置 → 窗口与系统托盘」重新改为「每次询问 / 最小化到系统托盘 / 直接关闭应用」。
+- 「系统设置 → 窗口与系统托盘 → 静默启动」开启后，正常启动应用时不会显示主窗口，而是直接驻留系统托盘；也可在命令行追加 `--silent`（例如 `antigravity-byok.exe --silent`）临时静默启动。设置读写通过本机接口 `GET/PUT /api/desktop/settings`（`{ "silentStart": bool, "closeAction": "ask"|"tray"|"exit", "detailMode": bool }`）完成。
 - 这些托盘行为仅在 Windows 启用；macOS / Linux 仍保持关闭窗口即退出应用的原有行为。

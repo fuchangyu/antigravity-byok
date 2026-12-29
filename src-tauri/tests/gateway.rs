@@ -1,9 +1,11 @@
+use antigravity_byok_lib::gateway::backup;
 use antigravity_byok_lib::gateway::catalog::{build_catalog, resolve_model_from_request};
 use antigravity_byok_lib::gateway::model_config::{discovery_urls, presets, request_url_for};
+use antigravity_byok_lib::gateway::settings::load_desktop_settings;
 use antigravity_byok_lib::gateway::store::{
-    clear_calls, count_calls, delete_model, duplicate_model, get_integration, has_integration,
-    list_calls, list_models, record_call, remove_integration, save_model, set_integration,
-    ModelConfig, ModelInput, NewCall,
+    clear_calls, count_calls, delete_model, duplicate_model, get_call_detail, get_integration,
+    has_integration, list_calls, list_models, record_call, remove_integration, save_model,
+    set_integration, ModelConfig, ModelInput, NewCall,
 };
 use antigravity_byok_lib::gateway::translator::{build_upstream_request, Translator};
 use serde_json::{json, Value};
@@ -377,10 +379,20 @@ fn model_config_urls_discovery_and_presets() {
     let deepseek = list.iter().find(|p| p["id"] == "deepseek").unwrap();
     assert_eq!(deepseek["endpoints"]["chat"]["baseUrl"], "https://api.deepseek.com");
     assert!(deepseek["endpoints"]["messages"]["customHeaders"].is_object());
+    let deepseek_models = deepseek["models"].as_array().unwrap();
+    assert_eq!(deepseek_models[0]["modelId"], "deepseek-flash");
+    assert_eq!(deepseek_models[0]["maxOutputTokens"], 393216);
     for preset in list {
         assert!(!preset["label"].as_str().unwrap_or("").is_empty());
         assert!(preset["endpoints"].as_object().map(|e| !e.is_empty()).unwrap_or(false));
-        assert!(preset["models"].as_array().map(|m| !m.is_empty()).unwrap_or(false));
+        let models = preset["models"].as_array().expect("preset models");
+        assert!(!models.is_empty());
+        for model in models {
+            assert!(!model["modelId"].as_str().unwrap_or("").is_empty());
+            assert!(!model["displayName"].as_str().unwrap_or("").is_empty());
+            assert!(model["contextWindow"].as_i64().unwrap_or(0) > 0);
+            assert!(model["maxOutputTokens"].as_i64().unwrap_or(0) > 0);
+        }
     }
 }
 
@@ -738,6 +750,8 @@ fn store_catalog_and_integration_roundtrip() {
         prompt_tokens: 10,
         completion_tokens: 20,
         error: None,
+        request_data: Some("{\"input\":\"hello\"}".into()),
+        response_data: Some("{\"output\":\"world\"}".into()),
     })
     .unwrap();
     record_call(&NewCall {
@@ -750,6 +764,8 @@ fn store_catalog_and_integration_roundtrip() {
         prompt_tokens: 0,
         completion_tokens: 0,
         error: Some("upstream down".into()),
+        request_data: None,
+        response_data: None,
     })
     .unwrap();
     let calls = list_calls(10).unwrap();
@@ -759,6 +775,15 @@ fn store_catalog_and_integration_roundtrip() {
     assert_eq!(calls[0].error.as_deref(), Some("upstream down"));
     assert_eq!(calls[1].stream, true);
     assert_eq!(calls[1].ttft_ms, Some(120));
+    assert!(!calls[0].has_detail);
+    assert!(calls[1].has_detail);
+    let detail = get_call_detail(calls[1].id).unwrap().unwrap();
+    assert_eq!(detail.request_data, Some(json!({"input": "hello"})));
+    assert_eq!(detail.response_data, Some(json!({"output": "world"})));
+    let no_detail = get_call_detail(calls[0].id).unwrap().unwrap();
+    assert!(no_detail.request_data.is_none());
+    assert!(no_detail.response_data.is_none());
+    assert!(get_call_detail(999_999).unwrap().is_none());
 
     // Clearing cache removes every call record without touching models/settings.
     assert_eq!(clear_calls().unwrap(), 2);
@@ -815,5 +840,72 @@ fn store_catalog_and_integration_roundtrip() {
     assert!(delete_model(&created.id).unwrap());
     assert!(delete_model(&created.id).unwrap() == false);
     assert_eq!(list_models().unwrap().len(), 2);
+
+    // Configuration export contains raw keys for backup; import validates and
+    // atomically replaces or merges models and applies system settings.
+    let exported = backup::export_config().unwrap();
+    assert_eq!(exported["format"], "antigravity-byok-config");
+    assert_eq!(exported["version"], 1);
+    let exported_models = exported["models"].as_array().unwrap();
+    assert_eq!(exported_models.len(), 2);
+    assert!(exported_models[0].get("apiKey").and_then(|v| v.as_str()).is_some());
+    assert!(exported_models[0].get("id").is_none());
+    let bad = json!({"format": "bad", "version": 1, "models": []});
+    assert!(backup::import_config(&bad, "merge").is_err());
+    assert_eq!(list_models().unwrap().len(), 2);
+
+    let mut replace_config = exported.clone();
+    let mut imported_model = exported_models[0].clone();
+    imported_model["displayName"] = json!("Imported Model");
+    imported_model["modelId"] = json!("imported-model");
+    imported_model["apiKey"] = json!("sk-imported");
+    replace_config["models"] = json!([imported_model]);
+    replace_config["settings"]["detailMode"] = json!(true);
+    let result = backup::import_config(&replace_config, "replace").unwrap();
+    assert_eq!(result["mode"], "replace");
+    assert_eq!(result["imported"], 1);
+    let after_import = list_models().unwrap();
+    assert_eq!(after_import.len(), 1);
+    assert_eq!(after_import[0].display_name, "Imported Model");
+    assert_eq!(after_import[0].model_id, "imported-model");
+    assert_eq!(after_import[0].api_key, "sk-imported");
+    assert!(load_desktop_settings().detail_mode);
+
+    // Merge keeps unrelated models and updates matching ones.
+    let merge_config = exported.clone();
+    let mut updated = exported_models[0].clone();
+    updated["displayName"] = json!("Imported Model Updated");
+    updated["modelId"] = json!("imported-model");
+    updated["apiKey"] = json!("");
+    let mut extra = exported_models[1].clone();
+    extra["displayName"] = json!("Extra Model");
+    extra["modelId"] = json!("extra-model");
+    let mut merge_body = merge_config;
+    merge_body["models"] = json!([updated, extra]);
+    merge_body["settings"]["detailMode"] = json!(false);
+    let result = backup::import_config(&merge_body, "merge").unwrap();
+    assert_eq!(result["imported"], 2);
+    let merged = list_models().unwrap();
+    assert_eq!(merged.len(), 2);
+    assert!(merged.iter().any(|m| m.display_name == "Imported Model Updated" && m.api_key == "sk-imported"));
+    assert!(merged.iter().any(|m| m.display_name == "Extra Model" && m.api_key == "sk-store"));
+    assert!(!load_desktop_settings().detail_mode);
+
+    // The persisted database is encrypted and never stores models in plaintext.
+    let raw_db = std::fs::read(dir.join("byok.db")).unwrap();
+    assert!(raw_db.starts_with(b"BYOKDB1\0"));
+    assert!(!raw_db.windows(8).any(|window| window == b"sk-store"));
+    assert!(!raw_db.windows(13).any(|window| window == b"Imported Mode"));
+    let key_text = std::fs::read_to_string(dir.join("byok.key")).unwrap();
+    assert_eq!(key_text.trim().len(), 44);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for name in ["byok.db", "byok.key"] {
+            let mode = std::fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600, "{name} permissions");
+        }
+    }
+
     let _ = std::fs::remove_dir_all(&dir);
 }
