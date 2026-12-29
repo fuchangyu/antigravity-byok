@@ -68,7 +68,7 @@ fn gemini_request() -> Value {
 fn openai_request_and_stream_translation() {
     let model = test_model("chat", "http://127.0.0.1:9/v1");
     let gemini = gemini_request();
-    let req = build_upstream_request(&model, &gemini, true);
+    let req = build_upstream_request(&model, &gemini, true, false);
     assert_eq!(req.url, "http://127.0.0.1:9/v1/chat/completions");
     assert_eq!(req.payload["model"], "test-model");
     assert_eq!(req.payload["stream"], true);
@@ -132,7 +132,7 @@ fn openai_request_and_stream_translation() {
 #[test]
 fn openai_non_stream_json_translation() {
     let model = test_model("chat", "http://127.0.0.1:9/v1");
-    let req = build_upstream_request(&model, &gemini_request(), false);
+    let req = build_upstream_request(&model, &gemini_request(), false, false);
     assert_eq!(req.payload["stream"], false);
 
     let events: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
@@ -198,7 +198,7 @@ fn openai_stream_tool_calls_translate_to_function_call() {
 #[test]
 fn anthropic_request_and_stream_tool_translation() {
     let model = test_model("messages", "https://api.anthropic.com/v1");
-    let req = build_upstream_request(&model, &gemini_request(), true);
+    let req = build_upstream_request(&model, &gemini_request(), true, false);
     assert_eq!(req.url, "https://api.anthropic.com/v1/messages");
     assert_eq!(req.payload["model"], "test-model");
     assert_eq!(req.payload["stream"], true);
@@ -242,7 +242,7 @@ fn anthropic_request_and_stream_tool_translation() {
 #[test]
 fn gemini_native_request_and_chunk_passthrough() {
     let model = test_model("generateContent", "https://generativelanguage.googleapis.com");
-    let req = build_upstream_request(&model, &gemini_request(), true);
+    let req = build_upstream_request(&model, &gemini_request(), true, false);
     assert_eq!(
         req.url,
         "https://generativelanguage.googleapis.com/v1beta/models/test-model:streamGenerateContent?alt=sse"
@@ -396,7 +396,7 @@ fn request_option_switches_and_anthropic_thinking() {
             .find(|(k, _)| k.eq_ignore_ascii_case(name))
             .map(|(_, v)| v.clone())
     };
-    let req = build_upstream_request(&model, &gemini_request(), true);
+    let req = build_upstream_request(&model, &gemini_request(), true, false);
     assert_eq!(req.url, "https://api.openai.com/v1/chat/completions");
     assert_eq!(req.payload["top_p"], 0.5);
     assert_eq!(req.payload["model"], "test-model");
@@ -408,7 +408,7 @@ fn request_option_switches_and_anthropic_thinking() {
 
     model.extra_body_enabled = false;
     model.custom_headers_enabled = false;
-    let req = build_upstream_request(&model, &gemini_request(), true);
+    let req = build_upstream_request(&model, &gemini_request(), true, false);
     assert!(req.payload.get("top_p").is_none());
     assert!(header(&req, "X-Trace").is_none());
     assert_eq!(header(&req, "Authorization").as_deref(), Some("Bearer sk-test"));
@@ -417,28 +417,28 @@ fn request_option_switches_and_anthropic_thinking() {
     let mut messages = test_model("messages", "https://api.anthropic.com");
     messages.supports_thinking = true;
     messages.thinking_effort = "xhigh".into();
-    let req = build_upstream_request(&messages, &gemini_request(), true);
+    let req = build_upstream_request(&messages, &gemini_request(), true, false);
     assert_eq!(req.payload["thinking"]["type"], "adaptive");
     assert_eq!(req.payload["output_config"]["effort"], "xhigh");
     messages.thinking_budget_tokens = 2048;
-    let req = build_upstream_request(&messages, &gemini_request(), true);
+    let req = build_upstream_request(&messages, &gemini_request(), true, false);
     assert_eq!(req.payload["thinking"], json!({"type": "enabled", "budget_tokens": 2048}));
     assert_eq!(req.payload["max_tokens"], 3072);
     // Non-stream messages must not keep stream=true.
-    let req = build_upstream_request(&messages, &gemini_request(), false);
+    let req = build_upstream_request(&messages, &gemini_request(), false, false);
     assert_eq!(req.payload["stream"], false);
 
     // Gemini native: reasoning effort maps to thinkingConfig, extra params obey switch.
     let mut gemini_model = test_model("generateContent", "https://generativelanguage.googleapis.com");
     gemini_model.reasoning_effort = "low".into();
     gemini_model.extra_body = json!({"safetySettings": [], "contents": []});
-    let req = build_upstream_request(&gemini_model, &gemini_request(), true);
+    let req = build_upstream_request(&gemini_model, &gemini_request(), true, false);
     assert_eq!(req.payload["generationConfig"]["thinkingConfig"]["thinkingBudget"], 1024);
     assert_eq!(req.payload["generationConfig"]["thinkingConfig"]["includeThoughts"], true);
     assert_eq!(req.payload["safetySettings"], json!([]));
     assert!(!req.payload["contents"].as_array().unwrap().is_empty());
     gemini_model.extra_body_enabled = false;
-    let req = build_upstream_request(&gemini_model, &gemini_request(), true);
+    let req = build_upstream_request(&gemini_model, &gemini_request(), true, false);
     assert!(req.payload.get("safetySettings").is_none());
 
     // Validation helpers reject non-string headers / invalid effort.
@@ -476,7 +476,7 @@ fn responses_request_and_stream_translation() {
         }],
         "toolConfig": {"functionCallingConfig": {"mode": "ANY"}}
     });
-    let req = build_upstream_request(&model, &gemini, true);
+    let req = build_upstream_request(&model, &gemini, true, false);
     assert_eq!(req.url, "https://api.openai.com/v1/responses");
     assert_eq!(req.payload["model"], "test-model");
     assert_eq!(req.payload["stream"], true);
