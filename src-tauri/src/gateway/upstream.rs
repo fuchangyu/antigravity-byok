@@ -324,18 +324,65 @@ pub async fn discover_models(model: &ModelConfig) -> Result<Vec<String>, Upstrea
     Err(last_error.unwrap_or_else(|| UpstreamError::new("没有可用的模型列表地址", 404, "")))
 }
 
-/// Run a short generation probe and return its generation speed.
-pub async fn test_model(model: &ModelConfig) -> Result<Value, UpstreamError> {
-    let gemini = json!({
-        "contents": [{"role": "user", "parts": [{"text": "Reply with OK only."}]}],
-        "generationConfig": {"maxOutputTokens": 32, "temperature": 0},
-    });
-    let (metrics, _) = stream_upstream(model, &gemini, true, None, &mut |_| {}).await?;
-    let tokens_per_second = if metrics.completion_tokens > 0 {
-        let seconds = (metrics.duration_ms.max(1) as f64) / 1000.0;
-        ((metrics.completion_tokens as f64 / seconds) * 10.0).round() / 10.0
-    } else {
-        0.0
+/// Output tokens divided by decode time (excluding first-token latency).
+fn speed_tokens_per_second(metrics: &UpstreamMetrics) -> f64 {
+    if metrics.completion_tokens <= 0 {
+        return 0.0;
+    }
+    let total_ms = metrics.duration_ms.max(1);
+    let decode_ms = match metrics.ttft_ms {
+        Some(ttft) if ttft >= 0 && total_ms.saturating_sub(ttft) >= 20 => total_ms - ttft,
+        _ => total_ms,
     };
+    ((metrics.completion_tokens as f64 * 1000.0 / decode_ms as f64) * 10.0).round() / 10.0
+}
+
+/// Run a generation probe long enough to measure decoding speed, not latency.
+pub async fn test_model(model: &ModelConfig) -> Result<Value, UpstreamError> {
+    // Speed tests measure plain decoding, so disable the model's thinking settings.
+    let mut probe = model.clone();
+    probe.supports_thinking = false;
+    probe.reasoning_effort.clear();
+    probe.thinking_effort.clear();
+    probe.thinking_budget_tokens = 0;
+    let gemini = json!({
+        "contents": [{
+            "role": "user",
+            "parts": [{"text": "Write a 150-word description of a sunrise over the ocean. Output only the description."}]
+        }],
+        "generationConfig": {"maxOutputTokens": 512, "temperature": 0},
+    });
+    let (metrics, _) = stream_upstream(&probe, &gemini, true, None, &mut |_| {}).await?;
+    let tokens_per_second = speed_tokens_per_second(&metrics);
     Ok(json!({"ok": true, "tokensPerSecond": tokens_per_second}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn metrics(tokens: i64, total_ms: i64, ttft_ms: Option<i64>) -> UpstreamMetrics {
+        UpstreamMetrics {
+            ttft_ms,
+            duration_ms: total_ms,
+            prompt_tokens: 0,
+            completion_tokens: tokens,
+        }
+    }
+
+    #[test]
+    fn speed_excludes_first_token_latency() {
+        assert_eq!(speed_tokens_per_second(&metrics(200, 1500, Some(500))), 200.0);
+    }
+
+    #[test]
+    fn speed_falls_back_to_total_time_without_streaming_window() {
+        assert_eq!(speed_tokens_per_second(&metrics(200, 1000, Some(1000))), 200.0);
+        assert_eq!(speed_tokens_per_second(&metrics(200, 1000, Some(995))), 200.0);
+    }
+
+    #[test]
+    fn speed_is_zero_without_usage() {
+        assert_eq!(speed_tokens_per_second(&metrics(0, 1000, Some(100))), 0.0);
+    }
 }
