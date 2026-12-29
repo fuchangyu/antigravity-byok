@@ -36,6 +36,7 @@ let pendingOrderIds = null;
 let editingHasKey = false;
 let editingMaskedKey = '';
 let desktopSettings = { silentStart: false, closeAction: 'ask' };
+let hostBusy = null;
 
 /* ---------- API ---------- */
 async function api(path, options = {}) {
@@ -222,7 +223,12 @@ function renderHost() {
   $('host-url').textContent = h.cloudCodeUrl || '未设置';
   const running = host === 'ide' ? !!h.ideRunning : host === 'app' ? !!h.running : false;
   const showProcessActions = host !== 'cli' && running;
-  $('host-launch').textContent = host === 'cli' ? '生成启动脚本' : '启动应用';
+  const busyAction = hostBusy && hostBusy.targetHost === host ? hostBusy.action : '';
+  const launchLabel = host === 'cli' ? '生成启动脚本' : '启动应用';
+  $('host-launch').textContent =
+    busyAction === 'launch' ? (host === 'cli' ? '正在生成…' : '正在启动…') : launchLabel;
+  $('host-terminate').textContent = busyAction === 'terminate' ? '正在终止…' : '终止应用';
+  $('host-restart').textContent = busyAction === 'restart' ? '正在重启…' : '重启应用';
   $('host-launch').classList.toggle('hidden', showProcessActions);
   $('host-terminate').classList.toggle('hidden', !showProcessActions);
   $('host-restart').classList.toggle('hidden', !showProcessActions);
@@ -230,8 +236,9 @@ function renderHost() {
   $('host-apply').disabled = !h.installed;
   $('host-apply').title = missingTitle;
   for (const id of ['host-launch', 'host-terminate', 'host-restart']) {
-    $(id).disabled = !h.installed;
-    $(id).title = missingTitle;
+    $(id).disabled = !h.installed || !!hostBusy;
+    $(id).title = hostBusy ? '正在处理中…' : missingTitle;
+    $(id).setAttribute('aria-busy', hostBusy && hostBusy.targetHost === host && hostBusy.action === id.slice(5) ? 'true' : 'false');
   }
   $('host-restore').disabled = !h.gatewayLinked && !h.fakeTokenInjected && !h.ready;
   $('host-meta').innerHTML = hostMetaRows(h)
@@ -1318,10 +1325,11 @@ function refreshHostProcessState() {
   }
 }
 
-$('host-launch').addEventListener('click', async (e) => {
+$('host-launch').addEventListener('click', async () => {
+  if (hostBusy) return;
   const targetHost = host;
-  const btn = e.target;
-  btn.disabled = true;
+  hostBusy = { targetHost, action: 'launch' };
+  renderHost();
   try {
     const res = await api(`/api/hosts/${targetHost}/launch`, { method: 'POST' });
     if (res.cliPath) {
@@ -1335,15 +1343,17 @@ $('host-launch').addEventListener('click', async (e) => {
   } catch (err) {
     toast(err.message, true);
   } finally {
-    btn.disabled = false;
+    hostBusy = null;
+    renderHost();
   }
 });
 
 $('host-terminate').addEventListener('click', async () => {
+  if (hostBusy) return;
   const targetHost = host;
   const label = status?.hosts[targetHost]?.label || '';
-  const btn = $('host-terminate');
-  btn.disabled = true;
+  hostBusy = { targetHost, action: 'terminate' };
+  renderHost();
   try {
     await api(`/api/hosts/${targetHost}/terminate`, { method: 'POST' });
     await loadStatus();
@@ -1351,15 +1361,17 @@ $('host-terminate').addEventListener('click', async () => {
   } catch (err) {
     toast(err.message, true);
   } finally {
-    btn.disabled = false;
+    hostBusy = null;
+    renderHost();
   }
 });
 
 $('host-restart').addEventListener('click', async () => {
+  if (hostBusy) return;
   const targetHost = host;
   const label = status?.hosts[targetHost]?.label || '';
-  const btn = $('host-restart');
-  btn.disabled = true;
+  hostBusy = { targetHost, action: 'restart' };
+  renderHost();
   try {
     await api(`/api/hosts/${targetHost}/restart`, { method: 'POST' });
     await loadStatus();
@@ -1368,7 +1380,8 @@ $('host-restart').addEventListener('click', async () => {
   } catch (err) {
     toast(err.message, true);
   } finally {
-    btn.disabled = false;
+    hostBusy = null;
+    renderHost();
   }
 });
 
