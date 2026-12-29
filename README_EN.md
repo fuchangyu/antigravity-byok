@@ -36,11 +36,23 @@ Click a platform button to download the latest release from GitHub Releases:
 
 - **One integration flow for all three clients**: Detects Antigravity IDE / App / CLI locally and writes the local gateway URL and access credentials in one click; supports launch, terminate, restart, and restoring the original configuration.
 - **Bring your own models**: Supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Gemini `generateContent`; includes presets for DeepSeek, Kimi, Zhipu GLM, Volcengine Ark, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, and Ollama.
-- **Model configuration experience**: Context size accepts `256K`, `1M`, and similar units with automatic conversion; supports full URLs, protocol auto-detection, upstream model discovery, connectivity tests, duplicate / enable / disable / delete, grouping, drag-and-drop or keyboard reordering, and batch tests with cancellation.
+- **Model configuration experience**: Both context size and max output accept `256K`, `1M`, and similar units with automatic conversion; defaults are `1M` context and `128K` max output. Supports full URLs, protocol auto-detection, upstream model discovery, connectivity tests with tokens/s readout, duplicate / enable / disable / delete, grouping, drag-and-drop or keyboard reordering, and batch tests with cancellation.
 - **Local protocol gateway**: Two-way translation between Anthropic / OpenAI / Gemini and Cloud Code requests and SSE streams; supports tool calls, thinking / reasoning effort, Anthropic thinking budgets, image input, custom headers, and extra request parameters.
-- **Apple HIG-style console**: Adaptive dark / light themes with dashboard, call details, model configuration, client integration, and system settings. Call history and models are stored in local SQLite; API keys remain on the backend and are only exposed as masked values.
+- **Apple HIG-style console**: Theme supports Follow System, Light, and Dark modes, with dashboard, call details, model configuration, client integration, and system settings. Call history and models are stored in an encrypted local SQLite database; API keys remain on the backend and are only exposed as masked values.
+- **Launch at login**: Toggle startup on login from System Settings (macOS LaunchAgent, Windows current-user Run key, Linux XDG autostart).
+- **Detailed mode and call details**: Enable Detailed Mode in System Settings to record each call's input and output; click any call in Call Details to inspect the full input, output, timing, and token usage.
+- **Configuration import / export**: Export model and system settings as JSON and restore them later; import supports Merge (keep existing models) and Replace (clear existing models first).
+- **Local data encryption**: The entire SQLite database is encrypted with ChaCha20-Poly1305 using a unique random 256-bit key generated on first launch; see "Data Security and Local Encryption" below.
 - **Windows system tray**: Minimize to tray, configurable close behavior, silent startup, and quit from the tray menu.
 - **Reversible and transparent**: Original configurations are backed up before integration and can be restored in one click; all release artifacts are collected in `dist/`.
+
+## Data Security and Local Encryption
+
+- **Full-database encryption**: The local `byok.db` never stores a plaintext SQLite or WAL file. On first launch, a unique random 256-bit key is generated in the data directory as `byok.key`. While running, the database exists only in memory, and every write is encrypted with ChaCha20-Poly1305 and atomically persisted. On disk, `byok.db` contains ciphertext only and cannot be read directly for model configurations, API keys, or call contents. A legacy plaintext database is upgraded to the encrypted format automatically on first launch.
+- **Key protection**: On Unix systems, both `byok.key` and `byok.db` are restricted to `0600` (current user only). The key and database live in the same data directory, which protects against direct database inspection or copying the database file alone; if the device or OS account may be accessible to others, also enable full-disk encryption (FileVault / BitLocker, etc.) and protect the account.
+- **API keys and call contents**: API keys stay on the backend and the console only receives a `••••abcd` mask. Detailed Mode is off by default; when enabled it records inputs and outputs (capped at 512 KB per field, encrypted with the database), and can be disabled at any time or cleared from System Settings → Data & Storage.
+- **Loopback only**: The gateway listens on `127.0.0.1` only and validates the Host header so only local requests are accepted.
+- **Export warning**: Exported configuration files contain plaintext model API keys for local backup or migration only. Keep them safe and do not upload them to public locations.
 
 ## Getting Started
 
@@ -56,8 +68,8 @@ The local console opens automatically. You can also run `npm run gateway` and vi
 
 1. Open **模型配置 (Model Configuration)** in the sidebar and click **添加模型 (Add Model)**.
 2. Pick a provider preset, or choose Custom and fill in the base URL, API format, API key, and model ID.
-3. Enter the context window as `128K`, `256K`, `1M`, etc. It is stored as tokens and displayed back in the same unit (`256K` → `262144`).
-4. Click **测试连接 (Test Connection)** to verify connectivity (only success or an error reason is shown), then save.
+3. Enter the context window and max output as `128K`, `256K`, `1M`, etc. They are stored as tokens and displayed back in the same unit (`256K` → `262144`). Defaults are `1M` context and `128K` max output.
+4. Click **测试连接 (Test Connection)** to check generation speed; failures are shown simply as a failure state, then save.
 5. In the list you can test, edit, duplicate, enable/disable, or delete models. Drag the left handle or focus it and press `↑` / `↓` to reorder.
 
 ### 3. Integrate Antigravity
@@ -75,8 +87,9 @@ The local console opens automatically. You can also run `npm run gateway` and vi
 
 ### 4. Monitor and maintain
 
-- **Dashboard / Call Details**: Inspect request volume, token usage, success rate, time-to-first-token, duration, and errors.
-- **System Settings**: View the gateway version, data directory, certificate directory, and database size; clear call history and compact the SQLite database in one click.
+- **Dashboard / Call Details**: Inspect request volume, token usage, success rate, time-to-first-token, duration, and errors. With Detailed Mode enabled, click any call or its View button in Call Details to inspect the saved input and output.
+- **System Settings**: View the gateway version, data directory, certificate directory, and database size; switch the theme (Follow System / Light / Dark), toggle launch at login and Detailed Mode, or clear call history and compact the SQLite database.
+- **Configuration import / export**: In System Settings → Configuration Import/Export, click Export to save models and system settings as JSON. Click Import to choose a previously exported file and pick Merge or Replace. Exported files contain plaintext API keys — keep them safe.
 - Data is stored in `~/.antigravity-byok/` by default (override with `BYOK_DATA_DIR`). The gateway listens on port `8321` by default (override with `PORT`).
 
 ## Performance

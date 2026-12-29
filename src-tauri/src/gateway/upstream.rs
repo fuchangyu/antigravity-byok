@@ -80,8 +80,19 @@ pub async fn stream_upstream(
     cancel: Option<tokio::sync::watch::Receiver<bool>>,
     on_candidate: &mut (dyn FnMut(Value) + Send),
 ) -> Result<(UpstreamMetrics, String), UpstreamError> {
+    stream_upstream_inner(model, gemini, stream, cancel, false, on_candidate).await
+}
+
+async fn stream_upstream_inner(
+    model: &ModelConfig,
+    gemini: &Value,
+    stream: bool,
+    cancel: Option<tokio::sync::watch::Receiver<bool>>,
+    include_usage: bool,
+    on_candidate: &mut (dyn FnMut(Value) + Send),
+) -> Result<(UpstreamMetrics, String), UpstreamError> {
     let started = Instant::now();
-    let req = build_upstream_request(model, gemini, stream);
+    let req = build_upstream_request(model, gemini, stream, include_usage);
     let mut metrics = UpstreamMetrics::default();
     let http = client();
     let mut builder = http
@@ -324,12 +335,146 @@ pub async fn discover_models(model: &ModelConfig) -> Result<Vec<String>, Upstrea
     Err(last_error.unwrap_or_else(|| UpstreamError::new("没有可用的模型列表地址", 404, "")))
 }
 
-/// Run a short generation probe and return timing + usage metrics + raw text.
-pub async fn test_model(model: &ModelConfig) -> Result<Value, UpstreamError> {
+/// Output tokens divided by decode time (excluding first-token latency).
+fn speed_tokens_per_second(metrics: &UpstreamMetrics) -> f64 {
+    if metrics.completion_tokens <= 0 {
+        return 0.0;
+    }
+    let total_ms = metrics.duration_ms.max(1);
+    let decode_ms = match metrics.ttft_ms {
+        Some(ttft) if ttft >= 0 && total_ms.saturating_sub(ttft) >= 20 => total_ms - ttft,
+        _ => total_ms,
+    };
+    ((metrics.completion_tokens as f64 * 1000.0 / decode_ms as f64) * 10.0).round() / 10.0
+}
+
+/// Rough token estimate used only when a provider omits streaming usage.
+fn estimate_tokens(text: &str) -> i64 {
+    let mut cjk = 0.0;
+    let mut words = 0;
+    let mut in_word = false;
+    for ch in text.chars() {
+        if is_cjk(ch) {
+            cjk += 1.0;
+            in_word = false;
+        } else if ch.is_alphanumeric() {
+            if !in_word {
+                words += 1;
+                in_word = true;
+            }
+        } else {
+            in_word = false;
+        }
+    }
+    (cjk + words as f64 * 1.3).round() as i64
+}
+
+fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x3040..=0x30FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xAC00..=0xD7AF
+            | 0xF900..=0xFAFF
+            | 0x20000..=0x2FA1F
+    )
+}
+
+async fn run_speed_probe(
+    model: &ModelConfig,
+    include_usage: bool,
+) -> Result<(UpstreamMetrics, String), UpstreamError> {
     let gemini = json!({
-        "contents": [{"role": "user", "parts": [{"text": "Reply with OK only."}]}],
-        "generationConfig": {"maxOutputTokens": 32, "temperature": 0},
+        "contents": [{
+            "role": "user",
+            "parts": [{"text": "Write a 150-word description of a sunrise over the ocean. Output only the description."}]
+        }],
+        "generationConfig": {"maxOutputTokens": 512, "temperature": 0},
     });
-    stream_upstream(model, &gemini, true, None, &mut |_| {}).await?;
-    Ok(json!({"ok": true}))
+    let mut output = String::new();
+    let result = stream_upstream_inner(
+        model,
+        &gemini,
+        true,
+        None,
+        include_usage,
+        &mut |envelope| {
+            if let Some(parts) = envelope
+                .pointer("/response/candidates/0/content/parts")
+                .and_then(|v| v.as_array())
+            {
+                for part in parts {
+                    if let Some(text) = part.get("text").and_then(|v| v.as_str()) {
+                        output.push_str(text);
+                    }
+                }
+            }
+        },
+    )
+    .await;
+    result.map(|(metrics, _)| (metrics, output))
+}
+
+/// Run a generation probe long enough to measure decoding speed, not latency.
+pub async fn test_model(model: &ModelConfig) -> Result<Value, UpstreamError> {
+    // Speed tests measure plain decoding, so disable the model's thinking settings.
+    let mut probe = model.clone();
+    probe.supports_thinking = false;
+    probe.reasoning_effort.clear();
+    probe.thinking_effort.clear();
+    probe.thinking_budget_tokens = 0;
+    let format = if probe.api_format.is_empty() {
+        "chat"
+    } else {
+        probe.api_format.as_str()
+    };
+    let ask_usage = format == "chat";
+    let (mut metrics, output) = match run_speed_probe(&probe, ask_usage).await {
+        Ok(v) => v,
+        Err(e) if ask_usage && matches!(e.status, 400 | 422) => run_speed_probe(&probe, false).await?,
+        Err(e) => return Err(e),
+    };
+    if metrics.completion_tokens <= 0 {
+        metrics.completion_tokens = estimate_tokens(&output);
+    }
+    let tokens_per_second = speed_tokens_per_second(&metrics);
+    Ok(json!({"ok": true, "tokensPerSecond": tokens_per_second}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn metrics(tokens: i64, total_ms: i64, ttft_ms: Option<i64>) -> UpstreamMetrics {
+        UpstreamMetrics {
+            ttft_ms,
+            duration_ms: total_ms,
+            prompt_tokens: 0,
+            completion_tokens: tokens,
+        }
+    }
+
+    #[test]
+    fn speed_excludes_first_token_latency() {
+        assert_eq!(speed_tokens_per_second(&metrics(200, 1500, Some(500))), 200.0);
+    }
+
+    #[test]
+    fn speed_falls_back_to_total_time_without_streaming_window() {
+        assert_eq!(speed_tokens_per_second(&metrics(200, 1000, Some(1000))), 200.0);
+        assert_eq!(speed_tokens_per_second(&metrics(200, 1000, Some(995))), 200.0);
+    }
+
+    #[test]
+    fn speed_is_zero_without_tokens() {
+        assert_eq!(speed_tokens_per_second(&metrics(0, 1000, Some(100))), 0.0);
+    }
+
+    #[test]
+    fn estimates_tokens_for_english_and_chinese() {
+        assert_eq!(estimate_tokens("one two three four five six seven eight nine ten"), 13);
+        assert_eq!(estimate_tokens("你好，世界"), 4);
+        assert_eq!(estimate_tokens(""), 0);
+    }
 }

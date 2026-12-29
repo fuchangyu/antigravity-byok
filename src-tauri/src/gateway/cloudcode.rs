@@ -1,4 +1,5 @@
 use crate::gateway::catalog::{build_catalog, resolve_model_from_request};
+use crate::gateway::settings::detail_mode_enabled;
 use crate::gateway::store::{record_call, NewCall};
 use crate::gateway::upstream::stream_upstream;
 use axum::body::{to_bytes, Body};
@@ -13,6 +14,37 @@ use tokio::sync::mpsc;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 const PROJECT: &str = "byok-local";
+const DETAIL_LIMIT_BYTES: usize = 512 * 1024;
+
+/// Serialize detail data with a safety cap so a very large request/response
+/// cannot bloat the local database. Oversized values are stored as a marked
+/// preview object instead of invalid truncated JSON.
+fn detail_json(value: &Value) -> Option<String> {
+    let text = serde_json::to_string(value).ok()?;
+    if text.len() <= DETAIL_LIMIT_BYTES {
+        return Some(text);
+    }
+    let mut end = DETAIL_LIMIT_BYTES;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    Some(
+        json!({
+            "truncated": true,
+            "limitBytes": DETAIL_LIMIT_BYTES,
+            "preview": &text[..end],
+        })
+        .to_string(),
+    )
+}
+
+fn detail_from_value(value: &Value, enabled: bool) -> Option<String> {
+    if enabled {
+        detail_json(value)
+    } else {
+        None
+    }
+}
 
 fn tier() -> Value {
     json!({
@@ -122,14 +154,18 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
     let gemini = body.get("request").cloned().unwrap_or(body.clone());
     let model_id = model.id.clone();
     let model_name = model.display_name.clone();
+    let detail_mode = detail_mode_enabled();
+    let request_data = detail_from_value(&gemini, detail_mode);
 
     if stream {
         let (tx, rx) = mpsc::unbounded_channel::<Result<Event, Infallible>>();
         let model_for_task = model.clone();
+        let request_detail = request_data.clone();
         tokio::spawn(async move {
             let started = std::time::Instant::now();
             let mut emitted = false;
             let mut ttft_ms: Option<i64> = None;
+            let mut responses: Vec<Value> = Vec::new();
             let result = stream_upstream(
                 &model_for_task,
                 &gemini,
@@ -140,6 +176,11 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
                         ttft_ms = Some(started.elapsed().as_millis() as i64);
                         emitted = true;
                     }
+                    if detail_mode {
+                        if let Some(response) = envelope.get("response") {
+                            responses.push(response.clone());
+                        }
+                    }
                     let event = Event::default().json_data(envelope).unwrap_or_else(|_| {
                         Event::default().data("{}")
                     });
@@ -149,6 +190,11 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
             .await;
             match result {
                 Ok((metrics, _)) => {
+                    let response_data = if detail_mode {
+                        detail_json(&merge_responses(&responses))
+                    } else {
+                        None
+                    };
                     let _ = record_call(&NewCall {
                         model_id: Some(model_id.clone()),
                         model_name: Some(model_name.clone()),
@@ -159,9 +205,13 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
                         prompt_tokens: metrics.prompt_tokens,
                         completion_tokens: metrics.completion_tokens,
                         error: if emitted { None } else { Some("上游未返回任何内容".to_string()) },
+                        request_data: request_detail,
+                        response_data,
                     });
                 }
                 Err(err) => {
+                    let message_text = err.to_string();
+                    let response_data = detail_json(&json!({"error": message_text}));
                     let _ = record_call(&NewCall {
                         model_id: Some(model_id.clone()),
                         model_name: Some(model_name.clone()),
@@ -171,9 +221,11 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
                         duration_ms: ttft_ms,
                         prompt_tokens: 0,
                         completion_tokens: 0,
-                        error: Some(err.to_string()),
+                        error: Some(message_text.clone()),
+                        request_data: request_detail,
+                        response_data: if detail_mode { response_data } else { None },
                     });
-                    let message = json!({"error": {"message": err.to_string()}}).to_string();
+                    let message = json!({"error": {"message": message_text}}).to_string();
                     let _ = tx.send(Ok(Event::default().event("error").data(message)));
                 }
             }
@@ -210,6 +262,7 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
         {
             Ok((metrics, _)) => {
                 let merged = merge_responses(&chunks);
+                let response_data = detail_from_value(&merged, detail_mode);
                 let _ = record_call(&NewCall {
                     model_id: Some(model_id.clone()),
                     model_name: Some(model_name.clone()),
@@ -220,6 +273,8 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
                     prompt_tokens: metrics.prompt_tokens,
                     completion_tokens: metrics.completion_tokens,
                     error: if emitted { None } else { Some("上游未返回任何内容".to_string()) },
+                    request_data,
+                    response_data,
                 });
                 (
                     StatusCode::OK,
@@ -228,6 +283,8 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
                     .into_response()
             }
             Err(err) => {
+                let message_text = err.to_string();
+                let response_data = detail_from_value(&json!({"error": message_text}), detail_mode);
                 let _ = record_call(&NewCall {
                     model_id: Some(model_id.clone()),
                     model_name: Some(model_name.clone()),
@@ -237,7 +294,9 @@ async fn handle_generation(body: Value, stream: bool) -> Response<Body> {
                     duration_ms: ttft_ms,
                     prompt_tokens: 0,
                     completion_tokens: 0,
-                    error: Some(err.to_string()),
+                    error: Some(message_text),
+                    request_data,
+                    response_data,
                 });
                 json_error(
                     StatusCode::from_u16(err.status).unwrap_or(StatusCode::BAD_GATEWAY),
@@ -282,4 +341,21 @@ pub async fn handle_cloudcode(req: Request<Body>) -> Response<Body> {
         StatusCode::NOT_FOUND,
         format!("未知的 Cloud Code 接口：{}", uri.path()),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detail_json_keeps_small_values_and_marks_oversized_payloads() {
+        let small = detail_json(&json!({"text": "hello"})).unwrap();
+        assert_eq!(small, r#"{"text":"hello"}"#);
+        let large = detail_json(&json!({"text": "你".repeat(300_000)})).unwrap();
+        let parsed: Value = serde_json::from_str(&large).unwrap();
+        assert_eq!(parsed["truncated"], true);
+        assert_eq!(parsed["limitBytes"], DETAIL_LIMIT_BYTES);
+        assert!(parsed["preview"].as_str().unwrap().len() <= DETAIL_LIMIT_BYTES);
+        assert!(detail_from_value(&json!({"a": 1}), false).is_none());
+    }
 }

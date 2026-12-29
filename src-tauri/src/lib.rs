@@ -14,7 +14,11 @@ pub fn run() {
         let silent = desktop::silent_start_requested();
 
         let app = tauri::Builder::default()
-            .invoke_handler(tauri::generate_handler![desktop::desktop_close_action])
+            .invoke_handler(tauri::generate_handler![
+                desktop::desktop_close_action,
+                desktop::desktop_save_export,
+                desktop::desktop_set_theme
+            ])
             .setup(move |app| {
                 let tray_ready = match desktop::create_tray(app.handle()) {
                     Ok(()) => true,
@@ -24,6 +28,7 @@ pub fn run() {
                     }
                 };
                 if let Some(window) = app.get_webview_window("main") {
+                    desktop::apply_initial_window_theme(&window);
                     window.navigate(url.parse()?)?;
                     if silent && tray_ready {
                         let _ = window.hide();

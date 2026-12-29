@@ -1,4 +1,6 @@
 pub mod api;
+pub mod autostart;
+pub mod backup;
 pub mod catalog;
 pub mod cloudcode;
 pub mod config;
@@ -9,6 +11,7 @@ pub mod mitm;
 pub mod model_config;
 pub mod platform;
 pub mod proto;
+pub mod security;
 pub mod settings;
 pub mod store;
 pub mod translator;

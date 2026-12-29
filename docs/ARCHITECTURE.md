@@ -7,11 +7,14 @@
 | 模块 | 职责 |
 | --- | --- |
 | `src-tauri/src/main.rs` / `lib.rs` | 桌面入口：启动本地网关，窗口导航到 `127.0.0.1` 控制台 |
-| `src-tauri/src/desktop.rs` | Windows 系统托盘、关闭提示/静默启动与窗口生命周期 |
+| `src-tauri/src/desktop.rs` | Windows 系统托盘、关闭提示/静默启动、窗口生命周期与配置导出保存 |
 | `src-tauri/src/bin/gateway.rs` | 无桌面壳，仅启动网关（调试 / 浏览器访问） |
 | `gateway/mod.rs` | 启动与端口选择 |
 | `gateway/api.rs` | `/api/*` 管理接口 + 内嵌静态控制台 |
-| `gateway/settings.rs` | 桌面端设置（静默启动 / 关闭按钮行为），持久化到 `settings` 表 |
+| `gateway/settings.rs` | 系统设置（主题 / 静默启动 / 关闭按钮行为 / 详细模式），持久化到 `settings` 表 |
+| `gateway/autostart.rs` | 开机自启：macOS LaunchAgent / Windows Run 注册表 / Linux XDG autostart |
+| `gateway/backup.rs` | 配置导入导出（模型与系统设置，支持合并 / 覆盖） |
+| `gateway/security.rs` | 本地 SQLite 整库加密（ChaCha20-Poly1305）与唯一随机密钥管理 |
 | `gateway/hosts.rs` | 三端编排：状态 / 接入 / 还原 / 启动 / 终止 / 重启、`CLOUD_CODE_URL`、CLI 启动脚本 |
 | `gateway/platform.rs` | 平台层：Win32 环境变量 / 进程 / 安装检测，macOS/Linux 安装检测 |
 | `gateway/ide.rs` | IDE 接入：`settings.json`（`jetski.cloudCodeUrl`）+ `state.vscdb` |
@@ -23,7 +26,7 @@
 | `gateway/model_config.rs` | 协议/推理强度规范化、请求 URL 解析、模型发现候选 URL、预设服务商目录 |
 | `gateway/translator.rs` | Gemini ↔ OpenAI Chat / OpenAI Responses / Anthropic / Gemini 请求与 SSE 流式双向转换 |
 | `gateway/upstream.rs` | 上游转发、SSE 解析、模型发现与连通性测试 |
-| `gateway/store.rs` | rusqlite（bundled）：模型表迁移 / CRUD / 复制排序 / 调用记录 / 原始配置归属 |
+| `gateway/store.rs` | rusqlite（bundled + serialize）：内存数据库 + 加密落盘，模型表迁移 / CRUD / 复制排序 / 调用记录（含详细模式输入输出）/ 原始配置归属 |
 | `gateway/config.rs` | 路径解析：IDE 配置、状态库、数据目录、前端资源目录 |
 
 ## 三端接入方式

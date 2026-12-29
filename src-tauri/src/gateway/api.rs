@@ -1,3 +1,5 @@
+use crate::gateway::autostart;
+use crate::gateway::backup;
 use crate::gateway::cloudcode::handle_cloudcode;
 use crate::gateway::config::{cert_dir, data_dir, db_path, frontend_dir, local_url};
 use crate::gateway::hosts::{
@@ -9,8 +11,8 @@ use crate::gateway::settings::{
     load_desktop_settings, update_desktop_settings, DesktopSettingsPatch,
 };
 use crate::gateway::store::{
-    clear_calls, count_calls, delete_model, duplicate_model, get_model, list_calls, list_models,
-    mask_key, reorder_models, save_model, ModelConfig, ModelInput,
+    clear_calls, count_calls, delete_model, duplicate_model, get_call_detail, get_model, list_calls,
+    list_models, mask_key, reorder_models, save_model, ModelConfig, ModelInput,
 };
 use crate::gateway::upstream::{discover_models, test_model, UpstreamError};
 use axum::body::{to_bytes, Body};
@@ -20,6 +22,7 @@ use axum::response::{IntoResponse, Response};
 use axum::middleware::Next;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use chrono::Utc;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -140,6 +143,7 @@ async fn status(State(state): State<SharedState>) -> Response<Body> {
             "platform": std::env::consts::OS,
             "presets": presets(),
             "desktop": load_desktop_settings(),
+            "autoStart": autostart::status(),
         })),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
@@ -161,6 +165,69 @@ async fn update_desktop_settings_route(req: Request<Body>) -> Response<Body> {
     match update_desktop_settings(patch) {
         Ok(saved) => ok(json!(saved)),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+async fn get_autostart_settings() -> Response<Body> {
+    ok(json!(autostart::status()))
+}
+
+async fn update_autostart_settings(req: Request<Body>) -> Response<Body> {
+    let body = match read_json_body(req, 16 * 1024).await {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let Some(enabled) = body.get("enabled").and_then(|v| v.as_bool()) else {
+        return err(StatusCode::BAD_REQUEST, "缺少 enabled 参数");
+    };
+    match autostart::set_enabled(enabled) {
+        Ok(status) => ok(json!(status)),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+async fn export_config_route() -> Response<Body> {
+    let data = match backup::export_config() {
+        Ok(data) => data,
+        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    let body = serde_json::to_string_pretty(&data).unwrap_or_else(|_| "{}".to_string());
+    let filename = format!(
+        "antigravity-byok-config-{}.json",
+        Utc::now().format("%Y%m%d-%H%M%S")
+    );
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{filename}\""),
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from(body))
+        .unwrap()
+}
+
+async fn import_config_route(req: Request<Body>) -> Response<Body> {
+    let body = match read_json_body(req, 16 * 1024 * 1024).await {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let config = body.get("config").cloned().unwrap_or_else(|| body.clone());
+    let mode = body
+        .get("mode")
+        .and_then(|v| v.as_str())
+        .unwrap_or("merge");
+    match backup::import_config(&config, mode) {
+        Ok(result) => {
+            let models = list_models().unwrap_or_default();
+            ok(json!({
+                "result": result,
+                "models": public_models(&models),
+                "desktop": load_desktop_settings(),
+            }))
+        }
+        Err(e) => err(StatusCode::BAD_REQUEST, e),
     }
 }
 
@@ -332,6 +399,14 @@ async fn get_calls() -> Response<Body> {
     }
 }
 
+async fn get_call_route(Path(id): Path<i64>) -> Response<Body> {
+    match get_call_detail(id) {
+        Ok(Some(call)) => ok(json!({ "call": call })),
+        Ok(None) => err(StatusCode::NOT_FOUND, "调用记录不存在"),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
 async fn clear_cache() -> Response<Body> {
     match clear_calls() {
         Ok(cleared) => ok(json!({
@@ -435,6 +510,12 @@ pub fn router(port: u16) -> Router {
             "/api/desktop/settings",
             get(get_desktop_settings).put(update_desktop_settings_route),
         )
+        .route(
+            "/api/desktop/autostart",
+            get(get_autostart_settings).put(update_autostart_settings),
+        )
+        .route("/api/config/export", get(export_config_route))
+        .route("/api/config/import", post(import_config_route))
         .route("/api/hosts/{host}/{action}", post(host_action))
         .route("/api/models", get(get_models).post(create_model))
         .route("/api/models/reorder", post(reorder))
@@ -443,6 +524,7 @@ pub fn router(port: u16) -> Router {
         .route("/api/models/{id}", get(get_model_route).put(model_action).delete(model_action))
         .route("/api/models/{id}/{action}", post(model_sub_action))
         .route("/api/calls", get(get_calls))
+        .route("/api/calls/{id}", get(get_call_route))
         .route("/api/cache/clear", post(clear_cache))
         .fallback(fallback)
         .layer(axum::middleware::from_fn(check_loopback))

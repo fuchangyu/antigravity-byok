@@ -4,10 +4,15 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     static_webview2_loader_on_windows_gnu();
-    // 生成应用命令权限：前端（http://127.0.0.1:*）调用关闭选择命令需要
-    // capability 中的 `allow-desktop-close-action`。
-    let attrs = tauri_build::Attributes::new()
-        .app_manifest(tauri_build::AppManifest::new().commands(&["desktop_close_action"]));
+    // 生成应用命令权限：前端（http://127.0.0.1:*）调用桌面命令需要
+    // capability 中对应的 `allow-desktop-*` 权限。
+    let attrs = tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "desktop_close_action",
+            "desktop_save_export",
+            "desktop_set_theme",
+        ]),
+    );
     tauri_build::try_build(attrs).expect("failed to run tauri-build");
 }
 

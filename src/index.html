@@ -172,6 +172,7 @@
                     <th><button type="button" class="th-btn" data-sort="ttftMs">首字<span class="sort-mark" aria-hidden="true"></span></button></th>
                     <th><button type="button" class="th-btn" data-sort="durationMs">耗时<span class="sort-mark" aria-hidden="true"></span></button></th>
                     <th>错误</th>
+                    <th>详情</th>
                   </tr>
                 </thead>
                 <tbody id="calls-body"></tbody>
@@ -269,8 +270,44 @@
               </div>
             </section>
 
+            <section class="settings-section" id="set-appearance-section" aria-labelledby="set-appearance-title">
+              <h2 id="set-appearance-title" class="settings-section-title">外观</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">主题</span>
+                  <div class="settings-value">
+                    <div id="set-theme" class="segmented small" role="group" aria-label="主题">
+                      <button type="button" data-theme="system" class="active" aria-pressed="true">跟随系统</button>
+                      <button type="button" data-theme="light" aria-pressed="false">浅色</button>
+                      <button type="button" data-theme="dark" aria-pressed="false">深色</button>
+                    </div>
+                    <span class="settings-caption" id="set-theme-caption">根据系统外观自动切换深色或浅色。</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section" id="set-startup-section" aria-labelledby="set-startup-title">
+              <h2 id="set-startup-title" class="settings-section-title">启动</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">开机自启</span>
+                  <div class="settings-value">
+                    <div class="settings-toggle-value">
+                      <label class="mini-switch" for="set-auto-start">
+                        <input id="set-auto-start" type="checkbox">
+                        <span class="switch" aria-hidden="true"></span>
+                        <span id="set-auto-start-text">关闭</span>
+                      </label>
+                    </div>
+                    <span class="settings-caption" id="set-auto-start-path"></span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section class="settings-section hidden" id="set-desktop-section" aria-labelledby="set-desktop-title">
-              <h2 id="set-desktop-title" class="settings-section-title">启动与系统托盘</h2>
+              <h2 id="set-desktop-title" class="settings-section-title">窗口与系统托盘</h2>
               <div class="settings-card">
                 <div class="settings-row">
                   <span class="settings-label">静默启动</span>
@@ -289,6 +326,49 @@
                       <option value="ask">每次询问</option>
                       <option value="tray">最小化到系统托盘</option>
                       <option value="exit">直接关闭应用</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section" id="set-calls-section" aria-labelledby="set-calls-title">
+              <h2 id="set-calls-title" class="settings-section-title">调用记录</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">详细模式</span>
+                  <div class="settings-value">
+                    <div class="settings-toggle-value">
+                      <label class="mini-switch" for="set-detail-mode">
+                        <input id="set-detail-mode" type="checkbox">
+                        <span class="switch" aria-hidden="true"></span>
+                        <span id="set-detail-mode-text">关闭</span>
+                      </label>
+                    </div>
+                    <span class="settings-caption">开启后记录每次调用的输入与输出数据，可在「调用详细」中点击查看；关闭时仅记录耗时与 Token。</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-section" id="set-backup-section" aria-labelledby="set-backup-title">
+              <h2 id="set-backup-title" class="settings-section-title">配置导入导出</h2>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <span class="settings-label">配置文件</span>
+                  <div class="settings-value">
+                    <span class="settings-caption">导出模型与系统设置（包含 API Key 明文，请妥善保管）。</span>
+                  </div>
+                  <button type="button" id="btn-export-config" class="btn small">导出</button>
+                  <button type="button" id="btn-import-config" class="btn small subtle">导入</button>
+                  <input id="import-config-file" type="file" accept="application/json,.json" class="hidden">
+                </div>
+                <div class="settings-row">
+                  <label class="settings-label" for="set-import-mode">导入方式</label>
+                  <div class="settings-value">
+                    <select id="set-import-mode" class="select">
+                      <option value="merge">合并（保留现有模型，相同模型会更新）</option>
+                      <option value="replace">覆盖（清空现有模型后导入）</option>
                     </select>
                   </div>
                 </div>
@@ -522,8 +602,8 @@
                 <div class="form-row" id="token-row">
                   <span class="form-label">Token 上限</span>
                   <div class="form-control token-pair">
-                    <label class="token-field"><span>上下文</span><input id="f-contextWindow" class="input" type="text" inputmode="decimal" value="128K" autocomplete="off" spellcheck="false" placeholder="256K / 1M"></label>
-                    <label class="token-field"><span>最大输出</span><input id="f-maxOutputTokens" class="input" type="number" value="8192" min="1" step="1"></label>
+                    <label class="token-field"><span>上下文</span><input id="f-contextWindow" class="input" type="text" inputmode="decimal" value="1M" autocomplete="off" spellcheck="false" placeholder="256K / 1M"></label>
+                    <label class="token-field"><span>最大输出</span><input id="f-maxOutputTokens" class="input" type="text" inputmode="decimal" value="128K" autocomplete="off" spellcheck="false" placeholder="8K / 128K / 1M"></label>
                   </div>
                 </div>
                 <div class="form-row">
@@ -598,6 +678,27 @@
         <button type="submit" id="btn-save-model" class="btn primary">添加模型</button>
       </footer>
     </form>
+  </div>
+
+  <!-- 调用详情 -->
+  <div id="call-modal" class="modal-layer hidden">
+    <div class="mask"></div>
+    <div class="sheet call-sheet" role="dialog" aria-modal="true" aria-labelledby="call-modal-title">
+      <header class="sheet-head">
+        <div class="sheet-heading">
+          <h2 id="call-modal-title">调用详情</h2>
+          <p id="call-modal-sub" class="sheet-sub"></p>
+        </div>
+        <button type="button" id="call-modal-close" class="icon-btn sheet-close" aria-label="关闭">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+        </button>
+      </header>
+      <div id="call-detail-body" class="sheet-body call-detail-body"></div>
+      <footer class="sheet-foot">
+        <span class="grow"></span>
+        <button type="button" id="call-modal-done" class="btn primary">关闭</button>
+      </footer>
+    </div>
   </div>
 
   <!-- 确认对话框 -->

@@ -639,7 +639,12 @@ pub fn auth_headers(model: &ModelConfig, format: &str) -> Vec<(String, String)> 
 }
 
 /// Resolve upstream URL, headers and body for the configured protocol.
-pub fn build_upstream_request(model: &ModelConfig, gemini: &Value, stream: bool) -> UpstreamRequest {
+pub fn build_upstream_request(
+    model: &ModelConfig,
+    gemini: &Value,
+    stream: bool,
+    include_usage: bool,
+) -> UpstreamRequest {
     let format = if model.api_format.is_empty() { "chat" } else { &model.api_format };
     let url = request_url(model, stream).unwrap_or_else(|_| model.base_url.trim_end_matches('/').to_string());
     let payload = match format {
@@ -721,6 +726,9 @@ pub fn build_upstream_request(model: &ModelConfig, gemini: &Value, stream: bool)
         _ => {
             let mut p = gemini_to_openai(gemini, model);
             p["stream"] = json!(stream);
+            if include_usage && stream && format == "chat" {
+                p["stream_options"] = json!({"include_usage": true});
+            }
             apply_extra(&mut p, model);
             p
         }
