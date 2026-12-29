@@ -324,12 +324,18 @@ pub async fn discover_models(model: &ModelConfig) -> Result<Vec<String>, Upstrea
     Err(last_error.unwrap_or_else(|| UpstreamError::new("没有可用的模型列表地址", 404, "")))
 }
 
-/// Run a short generation probe and return timing + usage metrics + raw text.
+/// Run a short generation probe and return its generation speed.
 pub async fn test_model(model: &ModelConfig) -> Result<Value, UpstreamError> {
     let gemini = json!({
         "contents": [{"role": "user", "parts": [{"text": "Reply with OK only."}]}],
         "generationConfig": {"maxOutputTokens": 32, "temperature": 0},
     });
-    stream_upstream(model, &gemini, true, None, &mut |_| {}).await?;
-    Ok(json!({"ok": true}))
+    let (metrics, _) = stream_upstream(model, &gemini, true, None, &mut |_| {}).await?;
+    let tokens_per_second = if metrics.completion_tokens > 0 {
+        let seconds = (metrics.duration_ms.max(1) as f64) / 1000.0;
+        ((metrics.completion_tokens as f64 / seconds) * 10.0).round() / 10.0
+    } else {
+        0.0
+    };
+    Ok(json!({"ok": true, "tokensPerSecond": tokens_per_second}))
 }

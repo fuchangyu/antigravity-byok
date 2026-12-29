@@ -345,6 +345,11 @@ function truncate(s, n) {
   return t.length > n ? `${t.slice(0, n)}…` : t;
 }
 
+function fmtSpeed(v) {
+  const n = Number(v);
+  return (Number.isFinite(n) && n > 0 ? n : 0).toFixed(1);
+}
+
 function modelResultHtml(id) {
   const state = testResults.get(id);
   if (!state) return '';
@@ -352,9 +357,9 @@ function modelResultHtml(id) {
     return '<span class="testing-text"><span class="test-spinner" aria-hidden="true"></span> 正在测试连接…</span>';
   }
   if (state.state === 'cancelled') return '<span class="testing-text">已取消测试</span>';
-  if (state.state === 'ok') return '<span class="test-ok">✓ 连接成功</span>';
+  if (state.state === 'ok') return `<span class="test-ok">速度：${fmtSpeed(state.tokensPerSecond)} tokens/s</span>`;
   const msg = state.error || '连接失败';
-  return `<span class="test-err" title="${esc(msg)}">✕ ${esc(truncate(msg, 180))}</span>`;
+  return `<span class="test-err" title="${esc(msg)}">失败</span>`;
 }
 
 function modelGroupKey(m) {
@@ -458,8 +463,8 @@ async function runModelTest(id, signal) {
   testResults.set(id, { state: 'testing' });
   updateModelTestUi(id);
   try {
-    await api(`/api/models/${encodeURIComponent(id)}/test`, { method: 'POST', signal });
-    testResults.set(id, { state: 'ok' });
+    const { result } = await api(`/api/models/${encodeURIComponent(id)}/test`, { method: 'POST', signal });
+    testResults.set(id, { state: 'ok', tokensPerSecond: Number(result?.tokensPerSecond) || 0 });
     return true;
   } catch (err) {
     if (err.name === 'AbortError') {
@@ -1589,11 +1594,13 @@ $('btn-test-form').addEventListener('click', async (e) => {
   e.target.disabled = true;
   setFormResult('<span class="test-spinner" aria-hidden="true"></span>正在测试连接…', 'info', true);
   try {
-    await api('/api/models/test-url', { method: 'POST', body: input, signal });
-    if (isCurrent()) setFormResult('<span class="test-ok">✓ 连接成功</span>', 'ok', true);
+    const { result } = await api('/api/models/test-url', { method: 'POST', body: input, signal });
+    if (isCurrent()) {
+      setFormResult(`<span class="test-ok">速度：${fmtSpeed(result?.tokensPerSecond)} tokens/s</span>`, 'ok', true);
+    }
   } catch (err) {
     if (err.name === 'AbortError') return;
-    if (isCurrent()) setFormResult(`测试失败：${err.message}`, 'err');
+    if (isCurrent()) setFormResult('<span class="test-err">失败</span>', 'err', true);
   } finally {
     if (isCurrent()) {
       modalTestController = null;
@@ -1641,9 +1648,9 @@ $('model-list').addEventListener('click', async (event) => {
       const ok = await runModelTest(id);
       const state = testResults.get(id);
       if (ok) {
-        toast('连接成功');
+        toast(`速度：${fmtSpeed(state?.tokensPerSecond)} tokens/s`);
       } else if (state?.state === 'err') {
-        toast(truncate(state.error, 120), true);
+        toast('失败', true);
       }
     }
   } catch (err) {

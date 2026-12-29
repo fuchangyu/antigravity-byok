@@ -12,7 +12,7 @@ npm run gateway      # 仅启动网关（Rust 二进制），浏览器访问 htt
 
 1. 完全退出要接入的 Antigravity 端（IDE / App / CLI 进程）。
 2. 在控制台对应页面点 **一键接入**（App 与 CLI 共用同一份凭据，接入一次即可）。
-3. 在 **模型配置** 中点「添加模型」，选择预设（自动带入协议端点、推荐模型与默认 Headers）或自定义填写；可切换协议、完整 URL 开关、「获取模型」发现上游模型、「测试连接」检测是否连通，保存后在列表内可继续测试/编辑/复制/启停/删除、切换分组或拖动左侧手柄（或聚焦手柄后按 ↑ / ↓）排序。
+3. 在 **模型配置** 中点「添加模型」，选择预设（自动带入协议端点、推荐模型与默认 Headers）或自定义填写；可切换协议、完整 URL 开关、「获取模型」发现上游模型、「测试连接」显示生成速度，保存后在列表内可继续测试/编辑/复制/启停/删除、切换分组或拖动左侧手柄（或聚焦手柄后按 ↑ / ↓）排序。
 4. 点该端的 **启动应用**；CLI 可直接在终端运行：
    ```bash
    ~/.antigravity-byok/bin/antigravity-byok-cli new-conversation --model=<模型目录ID> "hello"
@@ -30,7 +30,7 @@ npm run gateway      # 仅启动网关（Rust 二进制），浏览器访问 htt
 - **自定义 Headers 与额外参数**：两者各自带「启用」开关；关闭后不会注入请求。自定义 Headers 要求 JSON 对象且值为字符串，不会覆盖网关的 `Authorization` / `x-api-key` / `x-goog-api-key` / `Content-Type` 与逐跳头；额外参数要求 JSON 对象且不能覆盖 `model`、`stream`、`messages`、`input`、`tools`、`system`、`instructions`、`contents`、`systemInstruction`、`prompt_cache_key` 等网关管理字段。
 - **模型发现**：按当前协议与地址生成候选列表 URL（`.../v1/models` 优先，根路径无版本时回退 `.../models`；Gemini 使用 `/v1beta/models?pageSize=1000`），逐个尝试直到取到模型列表。
 - **API Key 保护**：`GET /api/models` 与 `GET /api/models/{id}` 只返回形如 `••••abcd` 的掩码和 `hasApiKey`；编辑保存时 Key 留空保持原值；`复制` 在后端复制密钥，不经过前端；对已有模型做「测试连接」「获取模型」时若 Key 留空，后端会临时复用已保存的 Key。
-- **批量测试**：列表内「全部测试」以最多 3 个并发探测所有模型，内联显示连接成功或失败原因；「取消测试」会中止未完成的请求并保留已完成结果。
+- **批量测试**：列表内「全部测试」以最多 3 个并发探测所有模型，内联显示生成速度或「失败」；「取消测试」会中止未完成的请求并保留已完成结果。
 - **Antigravity 模型列表**：`/v1internal:fetchAvailableModels` 会把所有已启用模型放进 `Recommended` 排序的第一组（Antigravity 选择器只读取该分组，且按 `label` 索引模型）；若多个模型的显示名称相同，目录输出会自动为后续模型追加 ` (2)`、` (3)` 后缀，避免同名覆盖导致只显示一个模型。控制台列表仍保留你填写的原始显示名称。
 - **调用记录**：每次调用写入 SQLite `calls` 表；可在「系统设置 → 数据与存储 → 调用缓存」清理（或 `POST /api/cache/clear`），只删除调用记录并压缩数据库。
 

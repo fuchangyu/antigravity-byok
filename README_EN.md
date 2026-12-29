@@ -36,7 +36,7 @@ Click a platform button to download the latest release from GitHub Releases:
 
 - **One integration flow for all three clients**: Detects Antigravity IDE / App / CLI locally and writes the local gateway URL and access credentials in one click; supports launch, terminate, restart, and restoring the original configuration.
 - **Bring your own models**: Supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Gemini `generateContent`; includes presets for DeepSeek, Kimi, Zhipu GLM, Volcengine Ark, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, and Ollama.
-- **Model configuration experience**: Context size accepts `256K`, `1M`, and similar units with automatic conversion; supports full URLs, protocol auto-detection, upstream model discovery, connectivity tests, duplicate / enable / disable / delete, grouping, drag-and-drop or keyboard reordering, and batch tests with cancellation.
+- **Model configuration experience**: Context size accepts `256K`, `1M`, and similar units with automatic conversion; supports full URLs, protocol auto-detection, upstream model discovery, connectivity tests with tokens/s readout, duplicate / enable / disable / delete, grouping, drag-and-drop or keyboard reordering, and batch tests with cancellation.
 - **Local protocol gateway**: Two-way translation between Anthropic / OpenAI / Gemini and Cloud Code requests and SSE streams; supports tool calls, thinking / reasoning effort, Anthropic thinking budgets, image input, custom headers, and extra request parameters.
 - **Apple HIG-style console**: Adaptive dark / light themes with dashboard, call details, model configuration, client integration, and system settings. Call history and models are stored in local SQLite; API keys remain on the backend and are only exposed as masked values.
 - **Windows system tray**: Minimize to tray, configurable close behavior, silent startup, and quit from the tray menu.
@@ -57,7 +57,7 @@ The local console opens automatically. You can also run `npm run gateway` and vi
 1. Open **模型配置 (Model Configuration)** in the sidebar and click **添加模型 (Add Model)**.
 2. Pick a provider preset, or choose Custom and fill in the base URL, API format, API key, and model ID.
 3. Enter the context window as `128K`, `256K`, `1M`, etc. It is stored as tokens and displayed back in the same unit (`256K` → `262144`).
-4. Click **测试连接 (Test Connection)** to verify connectivity (only success or an error reason is shown), then save.
+4. Click **测试连接 (Test Connection)** to check generation speed; failures are shown simply as a failure state, then save.
 5. In the list you can test, edit, duplicate, enable/disable, or delete models. Drag the left handle or focus it and press `↑` / `↓` to reorder.
 
 ### 3. Integrate Antigravity
