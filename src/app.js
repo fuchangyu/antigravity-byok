@@ -14,16 +14,31 @@ document.body.dataset.platform = platform;
 
 const THEMES = ['system', 'light', 'dark'];
 const THEME_LABELS = { system: '跟随系统', light: '浅色', dark: '深色' };
+const themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+let currentTheme = 'system';
 function normalizeTheme(value) {
   return THEMES.includes(value) ? value : 'system';
 }
+function resolvedTheme(value) {
+  const theme = normalizeTheme(value);
+  if (theme === 'system') return themeMedia?.matches ? 'dark' : 'light';
+  return theme;
+}
+function syncNativeWindowTheme(value) {
+  if (platform !== 'win32') return;
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) return;
+  invoke('desktop_set_theme', { theme: resolvedTheme(value) }).catch(() => {});
+}
 function applyTheme(value) {
   const theme = normalizeTheme(value);
+  currentTheme = theme;
   if (theme === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
   try {
     localStorage.setItem('byok-theme', theme);
   } catch {}
+  syncNativeWindowTheme(theme);
   return theme;
 }
 function renderThemeControls(value) {
@@ -53,6 +68,11 @@ function renderThemeControls(value) {
   } catch {}
   renderThemeControls(stored);
 })();
+if (themeMedia?.addEventListener) {
+  themeMedia.addEventListener('change', () => {
+    if (currentTheme === 'system') syncNativeWindowTheme('system');
+  });
+}
 
 let status = null;
 let models = [];

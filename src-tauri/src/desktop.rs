@@ -107,6 +107,110 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     let _ = (window, event);
 }
 
+#[cfg(target_os = "windows")]
+fn apply_windows_theme(window: &tauri::WebviewWindow, dark: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmFlush, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+        DWMWA_USE_IMMERSIVE_DARK_MODE,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DefWindowProcW, GetForegroundWindow, SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_NCACTIVATE,
+    };
+    // 直接通过 DWM 同步原生标题栏，避免调用异步 set_theme 覆盖已设置的标题栏颜色。
+    let bg = if dark {
+        (0x13u8, 0x14u8, 0x17u8)
+    } else {
+        (0xF2u8, 0xF2u8, 0xF7u8)
+    };
+    let _ = window.set_background_color(Some(tauri::window::Color(bg.0, bg.1, bg.2, 255)));
+    if let Ok(hwnd) = window.hwnd() {
+        let raw = hwnd.0;
+        // DWM caption/text/border colors use COLORREF (0x00BBGGRR).
+        let immersive: i32 = if dark { 1 } else { 0 };
+        let caption: u32 = if dark { 0x00171413 } else { 0x00F7F2F2 };
+        let text: u32 = if dark { 0x00F2EEEC } else { 0x001E1C1C };
+        let border: u32 = if dark { 0x002A2726 } else { 0x00E1DCDC };
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                raw,
+                DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+                &immersive as *const i32 as *const core::ffi::c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                raw,
+                DWMWA_CAPTION_COLOR as u32,
+                &caption as *const u32 as *const core::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                raw,
+                DWMWA_TEXT_COLOR as u32,
+                &text as *const u32 as *const core::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                raw,
+                DWMWA_BORDER_COLOR as u32,
+                &border as *const u32 as *const core::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            // Force the non-client frame to repaint so an already visible
+            // window updates its caption immediately after a theme switch.
+            let active = GetForegroundWindow() == raw;
+            let first = if active { 0usize } else { 1usize };
+            let second = if active { 1usize } else { 0usize };
+            DefWindowProcW(raw, WM_NCACTIVATE, first, 0);
+            DefWindowProcW(raw, WM_NCACTIVATE, second, 0);
+            SetWindowPos(
+                raw,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+            let _ = DwmFlush();
+        }
+    }
+}
+
+/// 启动窗口显示前应用已保存的主题，减少 Windows 标题栏初次绘制时的闪烁。
+pub fn apply_initial_window_theme(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    {
+        let settings = settings::load_desktop_settings();
+        let dark = match settings.theme {
+            settings::Theme::Dark => true,
+            settings::Theme::Light => false,
+            settings::Theme::System => matches!(window.theme(), Ok(tauri::Theme::Dark)),
+        };
+        apply_windows_theme(window, dark);
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = window;
+}
+
+/// 同步 Windows 原生标题栏颜色与当前界面主题，避免标题栏与内容背景色不一致。
+#[tauri::command]
+pub fn desktop_set_theme(app: tauri::AppHandle, theme: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let dark = theme == "dark";
+        if let Some(window) = app.get_webview_window("main") {
+            apply_windows_theme(&window, dark);
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, theme);
+        Ok(())
+    }
+}
+
 /// 将配置导出内容保存到用户「下载」目录（Tauri 桌面版没有浏览器下载条）。
 #[tauri::command]
 pub fn desktop_save_export(

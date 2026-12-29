@@ -51,6 +51,7 @@ tauri = { version = "2", features = ["tray-icon"] }
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security_Credentials",
+  "Win32_Graphics_Dwm",
   "Win32_System_Registry",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_UI_WindowsAndMessaging",

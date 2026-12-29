@@ -128,6 +128,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+html { background: var(--bg); }
 body {
   background: var(--bg);
   color: var(--label);
@@ -256,6 +257,12 @@ body[data-platform="darwin"] .sidebar { padding-top: 42px; }
   backdrop-filter: blur(20px) saturate(150%);
   border-bottom: 1px solid var(--separator);
   z-index: 5;
+}
+/* Windows WebView2 下 backdrop-filter 会让工具栏与内容背景出现色差，统一使用纯色背景。 */
+body[data-platform="win32"] .toolbar {
+  background: var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .toolbar-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; pointer-events: none; }
 .toolbar h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.022em; white-space: nowrap; }
