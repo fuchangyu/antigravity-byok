@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Usage & FAQ / 使用说明与常见问题
+    url: https://github.com/fuchangyu/antigravity-byok#常见问题
+    about: Setup steps, model configuration, and common questions answered. / 安装、配置与常见问题。
+  - name: 🗺️ Architecture docs / 架构说明
+    url: https://github.com/fuchangyu/antigravity-byok/blob/main/docs/ARCHITECTURE.md
+    about: Learn how client integration and the local gateway work. / 了解三端接入与本地网关的实现。
+  - name: 🤝 Contributing guide / 贡献指南
+    url: https://github.com/fuchangyu/antigravity-byok/blob/main/CONTRIBUTING.md
+    about: Branch, merge, and release workflow before opening a PR. / 提交 PR 前请先阅读分支与发布流程。
