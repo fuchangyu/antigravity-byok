@@ -390,9 +390,7 @@ function renderSystem() {
   setPath('sys-settings', ide.settingsPath || '—');
   setPath('sys-db', ide.stateDbPath || '—');
   const size = formatBytes(status.dbSizeBytes);
-  const encryptedLabel = status.dbEncrypted === false ? 'SQLite' : 'SQLite · ChaCha20-Poly1305 加密';
-  $('sys-db-size').textContent = size ? `${encryptedLabel} · ${size}` : encryptedLabel;
-  setPath('sys-key-path', `密钥文件：${dataDir}/byok.key（仅当前用户可读）`);
+  $('sys-db-size').textContent = size ? `SQLite · ${size}` : 'SQLite';
   const models = Number(status.modelCount) || 0;
   const enabled = Number(status.enabledModelCount) || 0;
   const calls = Number(status.callCount) || 0;

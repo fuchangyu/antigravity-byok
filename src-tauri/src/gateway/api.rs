@@ -138,7 +138,6 @@ async fn status(State(state): State<SharedState>) -> Response<Body> {
             "dataDir": data_dir().to_string_lossy(),
             "dbPath": db_path().to_string_lossy(),
             "dbSizeBytes": database_size_bytes(),
-            "dbEncrypted": true,
             "certDir": cert_dir().to_string_lossy(),
             "version": env!("CARGO_PKG_VERSION"),
             "platform": std::env::consts::OS,

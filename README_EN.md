@@ -88,7 +88,7 @@ The local console opens automatically. You can also run `npm run gateway` and vi
 ### 4. Monitor and maintain
 
 - **Dashboard / Call Details**: Inspect request volume, token usage, success rate, time-to-first-token, duration, and errors. With Detailed Mode enabled, click any call or its View button in Call Details to inspect the saved input and output.
-- **System Settings**: View the gateway version, data directory, certificate directory, database size, and local encryption status; switch the theme (Follow System / Light / Dark), toggle launch at login and Detailed Mode, or clear call history and compact the SQLite database.
+- **System Settings**: View the gateway version, data directory, certificate directory, and database size; switch the theme (Follow System / Light / Dark), toggle launch at login and Detailed Mode, or clear call history and compact the SQLite database.
 - **Configuration import / export**: In System Settings → Configuration Import/Export, click Export to save models and system settings as JSON. Click Import to choose a previously exported file and pick Merge or Replace. Exported files contain plaintext API keys — keep them safe.
 - Data is stored in `~/.antigravity-byok/` by default (override with `BYOK_DATA_DIR`). The gateway listens on port `8321` by default (override with `PORT`).
 
