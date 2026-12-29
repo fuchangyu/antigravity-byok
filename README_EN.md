@@ -102,6 +102,7 @@ Detailed reference docs are available in Chinese:
 - [Usage](docs/USAGE.md) — quick start, model configuration, and Windows tray behavior
 - [Architecture](docs/ARCHITECTURE.md) — client integration, request flow, modules, and known limits
 - [Building and Release](docs/BUILDING.md) — tests, multi-platform packaging, and GitHub Actions
+- [Contributing Guide](CONTRIBUTING.md) (Chinese) — development branch, merge, and release workflow
 
 ```bash
 npm install          # installs @tauri-apps/cli

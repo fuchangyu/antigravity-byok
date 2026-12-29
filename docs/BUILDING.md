@@ -39,3 +39,11 @@ Linux 便携版解压后运行 `./antigravity-byok`，同目录附带 `antigravi
 仓库自带 `.github/workflows/build.yml`：推送 `v*` tag 或手动触发时，并行构建 macOS arm64 / x64、Windows x64 / ARM64、Linux x64 / ARM64 并上传产物；推送 tag 时自动创建 GitHub Release 并附加全部安装包（Windows ARM64 与 Linux ARM64 使用 GitHub 面向公开仓库提供的 ARM64 托管 runner，私有仓库可删去对应矩阵项或改用自托管 runner）。图标可用 `python3 scripts/generate-icons.py` 重新生成。
 
 > 说明：macOS 产物使用 ad-hoc 签名（`signingIdentity: "-"`）但未经 Apple 公证；对下载后的 App 请右键打开或在「系统设置 → 隐私与安全性」放行，必要时执行 `xattr -dr com.apple.quarantine /Applications/antigravity-byok.app`。Windows 与 Linux 产物未经代码签名，首次运行可能分别出现 SmartScreen /「未知发布者」提示；Windows 便携版需在 Windows 10/11（x64）或 Windows 11 ARM64 上运行，Linux 版需 glibc 2.35+（Ubuntu 22.04+ / Debian 12+ / Fedora 36+）。仓库的 Windows x64 交叉产物已在 Windows 11 虚拟机中用 Antigravity App 2.43.0 完成端到端冒烟验证（接入、启动与还原）；发布前建议仍在本机各平台确认。
+
+## 分支与发布流程
+
+- `dev`：日常开发分支；功能完成后合并到 `main`。
+- `main`：稳定分支；更新版本号并推送 `vX.Y.Z` tag 后，GitHub Actions 自动构建并发布 GitHub Release。
+- `.github/workflows/ci.yml` 会在 push `dev`/`main` 以及 Pull Request 到 `main` 时执行测试。
+
+详见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
