@@ -122,6 +122,10 @@
   --shadow-float: 0 20px 56px rgba(0, 0, 0, 0.45);
 }
 
+/* Manual theme selection overrides the OS color scheme for native controls too. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -584,6 +588,7 @@ body.reordering .model-row.drag-over-bottom { background: color-mix(in srgb, var
 .settings-toggle-value .mini-switch { flex: none; }
 .settings-value .select { max-width: 220px; }
 #set-import-mode { max-width: 380px; }
+#set-theme { align-self: flex-start; }
 
 /* ---------- Form controls ---------- */
 .input, .select, .textarea {

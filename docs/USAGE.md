@@ -36,6 +36,10 @@ npm run gateway      # 仅启动网关（Rust 二进制），浏览器访问 htt
 - **默认值与单位**：上下文与最大输出支持 `K` / `M` 单位（按 1024 / 1048576 换算），新建自定义模型默认上下文 `1M`、最大输出 `128K`。
 - **配置导入导出**：`GET /api/config/export` 导出包含模型（含 API Key）与系统设置的 JSON；`POST /api/config/import`（`{ "config": {...}, "mode": "merge" | "replace" }`）导入恢复。合并模式按「模型 ID + 服务地址 + 协议」更新已有模型，覆盖模式先清空现有模型；调用记录不受影响。导出文件包含 API Key 明文，请妥善保管。
 
+## 主题设置
+
+「系统设置 → 外观 → 主题」支持「跟随系统 / 浅色 / 深色」，保存在本地加密数据库的 `settings` 表中（`GET/PUT /api/desktop/settings` 的 `theme` 字段，取值 `system` / `light` / `dark`），并随配置导入导出同步。
+
 ## 本地数据加密
 
 - `byok.db` 以 ChaCha20-Poly1305 整库加密保存，运行期间数据库只在内存中；每次写入都会重新加密并原子写盘。
@@ -51,5 +55,5 @@ npm run gateway      # 仅启动网关（Rust 二进制），浏览器访问 htt
 Windows 桌面版启动后会创建系统托盘图标（左键单击或右键菜单「打开主界面」显示窗口，右键「退出 antigravity-byok」停止网关并退出应用）：
 
 - 点击窗口关闭按钮时的默认行为是弹出选择框：**最小化到系统托盘**（隐藏窗口，网关继续运行）、**直接关闭**（停止网关并退出）或弹窗内取消；勾选「记住我的选择，下次不再询问」后会把选择写入 `~/.antigravity-byok/byok.db` 的 `settings` 表，后续可在「系统设置 → 窗口与系统托盘」重新改为「每次询问 / 最小化到系统托盘 / 直接关闭应用」。
-- 「系统设置 → 窗口与系统托盘 → 静默启动」开启后，正常启动应用时不会显示主窗口，而是直接驻留系统托盘；也可在命令行追加 `--silent`（例如 `antigravity-byok.exe --silent`）临时静默启动。设置读写通过本机接口 `GET/PUT /api/desktop/settings`（`{ "silentStart": bool, "closeAction": "ask"|"tray"|"exit", "detailMode": bool }`）完成。
+- 「系统设置 → 窗口与系统托盘 → 静默启动」开启后，正常启动应用时不会显示主窗口，而是直接驻留系统托盘；也可在命令行追加 `--silent`（例如 `antigravity-byok.exe --silent`）临时静默启动。设置读写通过本机接口 `GET/PUT /api/desktop/settings`（`{ "silentStart": bool, "closeAction": "ask"|"tray"|"exit", "detailMode": bool, "theme": "system"|"light"|"dark" }`）完成。
 - 这些托盘行为仅在 Windows 启用；macOS / Linux 仍保持关闭窗口即退出应用的原有行为。

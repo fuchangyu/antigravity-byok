@@ -16,6 +16,16 @@ pub enum CloseAction {
     Exit,
 }
 
+/// 控制台主题：跟随系统、浅色或深色。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DesktopSettings {
@@ -24,6 +34,8 @@ pub struct DesktopSettings {
     pub close_action: CloseAction,
     /// 详细模式：记录每次调用的输入与输出数据，供调用详情查看。
     pub detail_mode: bool,
+    /// 控制台主题，默认跟随系统。
+    pub theme: Theme,
 }
 
 impl Default for DesktopSettings {
@@ -32,6 +44,7 @@ impl Default for DesktopSettings {
             silent_start: false,
             close_action: CloseAction::Ask,
             detail_mode: false,
+            theme: Theme::System,
         }
     }
 }
@@ -42,6 +55,7 @@ pub struct DesktopSettingsPatch {
     pub silent_start: Option<bool>,
     pub close_action: Option<CloseAction>,
     pub detail_mode: Option<bool>,
+    pub theme: Option<Theme>,
 }
 
 /// 读取桌面端设置；数据库读取失败或内容损坏时回退到默认值，避免影响启动。
@@ -69,6 +83,9 @@ pub fn update_desktop_settings(patch: DesktopSettingsPatch) -> Result<DesktopSet
     if let Some(detail_mode) = patch.detail_mode {
         settings.detail_mode = detail_mode;
     }
+    if let Some(theme) = patch.theme {
+        settings.theme = theme;
+    }
     save_desktop_settings(&settings)?;
     Ok(settings)
 }
@@ -94,14 +111,26 @@ mod tests {
 
     #[test]
     fn desktop_settings_use_camel_case_with_defaults() {
-        let parsed: DesktopSettings =
-            serde_json::from_str(r#"{"silentStart":true,"detailMode":true}"#).unwrap();
+        let parsed: DesktopSettings = serde_json::from_str(
+            r#"{"silentStart":true,"detailMode":true,"theme":"dark"}"#,
+        )
+        .unwrap();
         assert!(parsed.silent_start);
         assert!(parsed.detail_mode);
+        assert_eq!(parsed.theme, Theme::Dark);
         assert_eq!(parsed.close_action, CloseAction::Ask);
         let serialized = serde_json::to_value(DesktopSettings::default()).unwrap();
         assert_eq!(serialized["silentStart"], false);
         assert_eq!(serialized["closeAction"], "ask");
         assert_eq!(serialized["detailMode"], false);
+        assert_eq!(serialized["theme"], "system");
+        for (raw, expected) in [
+            ("\"system\"", Theme::System),
+            ("\"light\"", Theme::Light),
+            ("\"dark\"", Theme::Dark),
+        ] {
+            assert_eq!(serde_json::from_str::<Theme>(raw).unwrap(), expected);
+            assert_eq!(serde_json::to_string(&expected).unwrap(), raw);
+        }
     }
 }

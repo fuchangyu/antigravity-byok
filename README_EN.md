@@ -38,7 +38,7 @@ Click a platform button to download the latest release from GitHub Releases:
 - **Bring your own models**: Supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Gemini `generateContent`; includes presets for DeepSeek, Kimi, Zhipu GLM, Volcengine Ark, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, and Ollama.
 - **Model configuration experience**: Both context size and max output accept `256K`, `1M`, and similar units with automatic conversion; defaults are `1M` context and `128K` max output. Supports full URLs, protocol auto-detection, upstream model discovery, connectivity tests with tokens/s readout, duplicate / enable / disable / delete, grouping, drag-and-drop or keyboard reordering, and batch tests with cancellation.
 - **Local protocol gateway**: Two-way translation between Anthropic / OpenAI / Gemini and Cloud Code requests and SSE streams; supports tool calls, thinking / reasoning effort, Anthropic thinking budgets, image input, custom headers, and extra request parameters.
-- **Apple HIG-style console**: Adaptive dark / light themes with dashboard, call details, model configuration, client integration, and system settings. Call history and models are stored in an encrypted local SQLite database; API keys remain on the backend and are only exposed as masked values.
+- **Apple HIG-style console**: Theme supports Follow System, Light, and Dark modes, with dashboard, call details, model configuration, client integration, and system settings. Call history and models are stored in an encrypted local SQLite database; API keys remain on the backend and are only exposed as masked values.
 - **Launch at login**: Toggle startup on login from System Settings (macOS LaunchAgent, Windows current-user Run key, Linux XDG autostart).
 - **Detailed mode and call details**: Enable Detailed Mode in System Settings to record each call's input and output; click any call in Call Details to inspect the full input, output, timing, and token usage.
 - **Configuration import / export**: Export model and system settings as JSON and restore them later; import supports Merge (keep existing models) and Replace (clear existing models first).
@@ -88,7 +88,7 @@ The local console opens automatically. You can also run `npm run gateway` and vi
 ### 4. Monitor and maintain
 
 - **Dashboard / Call Details**: Inspect request volume, token usage, success rate, time-to-first-token, duration, and errors. With Detailed Mode enabled, click any call or its View button in Call Details to inspect the saved input and output.
-- **System Settings**: View the gateway version, data directory, certificate directory, database size, and local encryption status; toggle launch at login and Detailed Mode, or clear call history and compact the SQLite database.
+- **System Settings**: View the gateway version, data directory, certificate directory, database size, and local encryption status; switch the theme (Follow System / Light / Dark), toggle launch at login and Detailed Mode, or clear call history and compact the SQLite database.
 - **Configuration import / export**: In System Settings → Configuration Import/Export, click Export to save models and system settings as JSON. Click Import to choose a previously exported file and pick Merge or Replace. Exported files contain plaintext API keys — keep them safe.
 - Data is stored in `~/.antigravity-byok/` by default (override with `BYOK_DATA_DIR`). The gateway listens on port `8321` by default (override with `PORT`).
 

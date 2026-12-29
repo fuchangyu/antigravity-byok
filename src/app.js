@@ -12,6 +12,48 @@ const platform = (() => {
 })();
 document.body.dataset.platform = platform;
 
+const THEMES = ['system', 'light', 'dark'];
+const THEME_LABELS = { system: '跟随系统', light: '浅色', dark: '深色' };
+function normalizeTheme(value) {
+  return THEMES.includes(value) ? value : 'system';
+}
+function applyTheme(value) {
+  const theme = normalizeTheme(value);
+  if (theme === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem('byok-theme', theme);
+  } catch {}
+  return theme;
+}
+function renderThemeControls(value) {
+  const theme = applyTheme(value);
+  const group = $('set-theme');
+  if (group) {
+    group.querySelectorAll('button[data-theme]').forEach((btn) => {
+      const active = btn.dataset.theme === theme;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  const caption = $('set-theme-caption');
+  if (caption) {
+    caption.textContent = theme === 'system'
+      ? '根据系统外观自动切换深色或浅色。'
+      : theme === 'light'
+        ? '始终使用浅色外观。'
+        : '始终使用深色外观。';
+  }
+  return theme;
+}
+(function initTheme() {
+  let stored = 'system';
+  try {
+    stored = localStorage.getItem('byok-theme') || 'system';
+  } catch {}
+  renderThemeControls(stored);
+})();
+
 let status = null;
 let models = [];
 let calls = [];
@@ -35,7 +77,7 @@ let orderSaveInFlight = false;
 let pendingOrderIds = null;
 let editingHasKey = false;
 let editingMaskedKey = '';
-let desktopSettings = { silentStart: false, closeAction: 'ask', detailMode: false };
+let desktopSettings = { silentStart: false, closeAction: 'ask', detailMode: false, theme: 'system' };
 let autoStartStatus = { supported: false, enabled: false, path: '' };
 let callDetail = null;
 let hostBusy = null;
@@ -372,6 +414,7 @@ function renderSystem() {
   if (status.autoStart && typeof status.autoStart === 'object') {
     autoStartStatus = { ...autoStartStatus, ...status.autoStart };
   }
+  renderThemeControls(desktopSettings.theme);
   const autoStartInput = $('set-auto-start');
   autoStartInput.checked = !!autoStartStatus.enabled;
   autoStartInput.disabled = !autoStartStatus.supported;
@@ -1593,7 +1636,14 @@ $('host-restore').addEventListener('click', async () => {
   }
 });
 
-/* Startup, detailed mode and configuration backup */
+/* Appearance, startup, detailed mode and configuration backup */
+$('set-theme').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-theme]');
+  if (!btn) return;
+  const theme = normalizeTheme(btn.dataset.theme);
+  renderThemeControls(theme);
+  saveDesktopSettings({ theme }, `主题：${THEME_LABELS[theme]}`);
+});
 $('set-auto-start').addEventListener('change', async (e) => {
   const enabled = e.target.checked;
   e.target.disabled = true;

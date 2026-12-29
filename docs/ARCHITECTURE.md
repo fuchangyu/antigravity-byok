@@ -11,7 +11,7 @@
 | `src-tauri/src/bin/gateway.rs` | 无桌面壳，仅启动网关（调试 / 浏览器访问） |
 | `gateway/mod.rs` | 启动与端口选择 |
 | `gateway/api.rs` | `/api/*` 管理接口 + 内嵌静态控制台 |
-| `gateway/settings.rs` | 系统设置（静默启动 / 关闭按钮行为 / 详细模式），持久化到 `settings` 表 |
+| `gateway/settings.rs` | 系统设置（主题 / 静默启动 / 关闭按钮行为 / 详细模式），持久化到 `settings` 表 |
 | `gateway/autostart.rs` | 开机自启：macOS LaunchAgent / Windows Run 注册表 / Linux XDG autostart |
 | `gateway/backup.rs` | 配置导入导出（模型与系统设置，支持合并 / 覆盖） |
 | `gateway/security.rs` | 本地 SQLite 整库加密（ChaCha20-Poly1305）与唯一随机密钥管理 |
